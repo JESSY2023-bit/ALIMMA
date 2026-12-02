@@ -24,3 +24,48 @@ export function compressImage(file, { maxSize = 640, quality = 0.85 } = {}) {
     img.src = url;
   });
 }
+
+const FALLBACK_IMAGE = 'https://placehold.co/400x400?text=ALIMMA';
+
+/**
+ * Corrige les URLs d'images renvoyées par l'API.
+ * Gère :
+ *  - "https://https://..."  (double protocole)
+ *  - "https//..."           (protocole sans ":")
+ *  - "http://https://..."
+ *  - URLs relatives ("/uploads/...")
+ */
+export const fixImageUrl = (raw) => {
+  if (!raw) return FALLBACK_IMAGE;
+
+  // Si c'est un objet {url, path, src}, on extrait la chaîne
+  const str = typeof raw === 'string' ? raw : (raw.url || raw.path || raw.src || '');
+  if (!str) return FALLBACK_IMAGE;
+
+  let url = str.trim();
+
+  // 1) "https//" ou "http//" (sans les ":") → "https://" / "http://"
+  url = url.replace(/^(https?)\/\//i, '$1://');
+
+  // 2) Double protocole "https://https://..." → on ne garde que le dernier
+  //    Boucle pour gérer les cas en cascade (https://http://https://...)
+  while (/^https?:\/\/https?:\/\//i.test(url)) {
+    url = url.replace(/^https?:\/\//i, '');
+  }
+
+  // 3) Si l'URL commence par "//" (protocole relatif), on préfixe https:
+  if (url.startsWith('//')) {
+    url = `https:${url}`;
+  }
+
+  // 4) URL absolue valide → on la renvoie
+  if (/^https?:\/\/[^/]+\.[^/]+/i.test(url)) {
+    return url;
+  }
+
+  // 5) Sinon, on considère que c'est un chemin relatif → fallback
+  //    (adapte si tu as un backend qui sert des fichiers statiques)
+  return FALLBACK_IMAGE;
+};
+
+export const FALLBACK = FALLBACK_IMAGE;

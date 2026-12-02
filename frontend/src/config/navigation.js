@@ -1,13 +1,4 @@
-/** Navigation du site : une seule source pour la barre de catégories, le menu mobile, la recherche et le pied de page. */
-
-export const CATEGORIES = [
-  { slug: "telephones", label: "Téléphones", icon: "smartphone" },
-  { slug: "informatique", label: "Informatique", icon: "laptop_mac" },
-  { slug: "mode-beaute", label: "Mode & beauté", icon: "checkroom" },
-  { slug: "maison", label: "Maison", icon: "chair" },
-  { slug: "electromenager", label: "Électroménager", icon: "kitchen" },
-  { slug: "vehicules", label: "Véhicules", icon: "directions_car" },
-];
+/** Navigation du site : utilitaires de route, liens et formatage. */
 
 export const categoryPath = (slug) => `/categorie/${slug}`;
 

@@ -3,12 +3,17 @@ import axios from 'axios';
 
 const API_BASE_URL = 'https://alimma.onrender.com/v1';
 
+// export const api = axios.create({
+//   baseURL: API_BASE_URL,
+//   headers: { 'Content-Type': 'application/json' },
+//   timeout: 15000,
+// });
+
 export const api = axios.create({
   baseURL: API_BASE_URL,
-  headers: { 'Content-Type': 'application/json' },
+  //  SUPPRIMÉ : headers: { 'Content-Type': 'application/json' },
   timeout: 15000,
 });
-
 
 // GESTION de token
 
@@ -27,10 +32,24 @@ export const clearTokens = () => {
 
 // ============================================================
 // INTERCEPTEUR DE REQ Ajout automatique du JWT
+// api.interceptors.request.use(
+//   (config) => {
+//     const token = getAccessToken();
+//     if (token) config.headers.Authorization = `Bearer ${token}`;
+//     return config;
+//   },
+//   (error) => Promise.reject(error)
+// );
+
+// ... reste du code ...
 api.interceptors.request.use(
   (config) => {
     const token = getAccessToken();
     if (token) config.headers.Authorization = `Bearer ${token}`;
+    
+    if (config.data instanceof FormData) {
+      delete config.headers['Content-Type']; // 🔥 Laisser Axios gérer la boundary
+    }
     return config;
   },
   (error) => Promise.reject(error)
