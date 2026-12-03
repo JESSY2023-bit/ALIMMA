@@ -107,7 +107,8 @@ import PublierAnnonce from "./pages/PublierAnnonce";
 
 //  Import des nouvelles pages
 import Panier from "./pages/Panier";
-
+import SearchMap from "./pages/SearchMap";
+import SearchResults from "./pages/SearchResults";
 import MesCommandes from "./pages/MesCommandes";
 import CommandeDetail from "./pages/CommandeDetail";
 import Checkout from "./pages/Checkout"; 
@@ -162,10 +163,11 @@ export default function App() {
               {/* --- ROUTES PUBLIQUES --- */}
               <Route path="/" element={<Home />} />
               <Route path="/annonces/:id" element={<AnnonceDetail />} />
-
+               <Route path="/recherche" element={<SearchResults />} />
+               <Route path="/recherche-carte" element={<SearchMap />} />
               {/* --- ROUTES PROTÉGÉES (Connexion requise) --- */}
               <Route element={<ProtectedRoute />}>
-                <Route path="/profile" element={<Profile />} />
+              <Route path="/profile" element={<Profile />} />
                 
                 {/* Gestion des annonces (vendeur) */}
                 <Route path="/mes-annonces" element={<MesAnnonces />} />

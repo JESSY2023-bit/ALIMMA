@@ -9,7 +9,7 @@ import { formatNumber, timeAgo } from "../../utils/format";
  * le cœur reste un bouton indépendant (pas d’interactif imbriqué).
  * listing : { id, title, price, image, createdAt, sold }
  */
-export function ListingCard({ listing, onToggleFavorite }) {
+export function AnnonceCard({ listing, onToggleFavorite }) {
   const [fav, setFav] = useState(false);
   const { id, title, price, image, createdAt, sold } = listing;
   return (

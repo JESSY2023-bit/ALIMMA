@@ -1,57 +1,93 @@
-// src/components/ui/ConfirmModal.jsx
-import { FaExclamationTriangle } from "react-icons/fa";
+import { useEffect } from "react";
+import { Icon } from "./Icon";
 
 export default function ConfirmModal({
   isOpen,
-  title,
-  message,
+  title = "Confirmation",
+  message = "",
   confirmLabel = "Confirmer",
   cancelLabel = "Annuler",
   onConfirm,
   onCancel,
   isPending = false,
-  variant = "danger",
+  variant = "default",
 }) {
+  useEffect(() => {
+    if (!isOpen) return undefined;
+
+    const onKeyDown = (e) => {
+      if (e.key === "Escape" && !isPending) {
+        onCancel?.();
+      }
+    };
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isOpen, isPending, onCancel]);
+
   if (!isOpen) return null;
 
-  const confirmClasses =
-    variant === "danger"
-      ? "bg-red-500 hover:bg-red-600 text-white"
-      : "bg-primary hover:bg-primary-dark text-white";
+  const isDanger = variant === "danger";
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm px-4"
-      onClick={onCancel}
+      className="confirm-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-modal-title"
+      onClick={() => !isPending && onCancel?.()}
     >
       <div
-        className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6"
+        className="confirm-modal"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-center w-14 h-14 rounded-full bg-red-100 mx-auto mb-4">
-          <FaExclamationTriangle className="text-red-500 text-2xl" />
+        <div className="confirm-modal__header">
+          <span
+            className={`confirm-modal__icon ${
+              isDanger ? "confirm-modal__icon--danger" : ""
+            }`}
+          >
+            <Icon
+              name={isDanger ? "warning" : "help"}
+              size={22}
+            />
+          </span>
+          <h2 id="confirm-modal-title" className="t-h3 confirm-modal__title">
+            {title}
+          </h2>
         </div>
 
-        <h3 className="text-xl font-bold text-gray-900 text-center mb-2">
-          {title}
-        </h3>
+        {message && (
+          <p className="t-petit confirm-modal__message">
+            {message}
+          </p>
+        )}
 
-        <p className="text-sm text-gray-500 text-center mb-6">{message}</p>
-
-        <div className="flex gap-3">
+        <div className="confirm-modal__actions">
           <button
-            onClick={onCancel}
+            type="button"
+            className="ui-btn ui-btn--secondary"
             disabled={isPending}
-            className="flex-1 px-4 py-2.5 rounded-lg border border-gray-200 text-gray-700 font-semibold text-sm hover:bg-gray-50 transition disabled:opacity-50"
+            onClick={onCancel}
           >
             {cancelLabel}
           </button>
+
           <button
-            onClick={onConfirm}
+            type="button"
+            className={`ui-btn ${
+              isDanger ? "ui-btn--danger" : "ui-btn--primary"
+            }`}
             disabled={isPending}
-            className={`flex-1 px-4 py-2.5 rounded-lg font-semibold text-sm transition disabled:opacity-50 ${confirmClasses}`}
+            onClick={onConfirm}
           >
-            {isPending ? "..." : confirmLabel}
+            {isPending ? "Traitement..." : confirmLabel}
           </button>
         </div>
       </div>

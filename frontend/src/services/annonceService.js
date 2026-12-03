@@ -43,6 +43,21 @@ export const fetchAnnonceById = async (id) => {
   return data;
 };
 
+// --- READ (Recherche sur la Carte) ---
+export const fetchAnnoncesCarte = async (params = {}) => {
+  // params: latitude, longitude, rayon, categorie_id...
+  const { data } = await api.get('/annonces/carte', { params });
+  return data;
+};
+
+// --- READ (Suggestions pour l'autocomplétion) ---
+export const fetchSuggestionsRecherche = async (q) => {
+  if (!q || q.length < 2) return { categories: [], annonces: [] };
+  // On utilise /annonces pour récupérer des annonces correspondantes rapidement
+  const { data } = await api.get('/annonces', { params: { q, par_page: 5 } });
+  return data; // À adapter selon la vraie réponse de ton API
+};
+
 // --- READ (Mes annonces) ---
 export const fetchMyAnnonces = async () => {
   const { data } = await api.get('/utilisateurs/moi/annonces');
