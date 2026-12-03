@@ -56,7 +56,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../ui/Icon';
 import { useCategories } from '../../hooks/useCategories';
-import { categoryPath } from '../../config/navigation';
+// import { categoryPath } from '../../config/navigation'; 
 
 const MAX_VISIBLE_DEFAULT = 10;
 

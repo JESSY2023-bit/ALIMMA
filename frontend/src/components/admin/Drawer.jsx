@@ -7,19 +7,17 @@ import { IconButton } from "../ui";
  * Échap et clic sur le fond ferment ; le défilement de la page est bloqué ; le focus entre dans le panneau.
  */
 export default function Drawer({ open, onClose, title, placement = "right", hideHeader = false, panelClassName = "", footer, children }) {
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
   const panelRef = useRef(null);
 
   useEffect(() => {
     if (!open) return undefined;
-    const onKey = (e) => { if (e.key === "Escape") closeRef.current?.(); };
+    const onKey = (e) => { if (e.key === "Escape") onClose?.(); };
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     document.addEventListener("keydown", onKey);
     panelRef.current?.focus();
     return () => { document.body.style.overflow = previous; document.removeEventListener("keydown", onKey); };
-  }, [open]);
+  }, [open, onClose]);
 
   if (!open) return null;
   return createPortal(

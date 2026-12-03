@@ -1,19 +1,13 @@
 
 
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Icon } from '../ui/Icon';
 import { fixImageUrl } from '../../utils/image';
 
 export default function AnnonceGallery({ images = [] }) {
   const [activeImage, setActiveImage] = useState(0);
   const [brokenImages, setBrokenImages] = useState({});
-
-  // Reset quand la liste change (navigation vers une autre annonce)
-  useEffect(() => {
-    setActiveImage(0);
-    setBrokenImages({});
-  }, [images]);
 
   const displayImages =
     images.length > 0

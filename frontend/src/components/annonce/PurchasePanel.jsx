@@ -62,7 +62,7 @@ import { Icon } from '../ui/Icon';
 import { Button } from '../ui/button';
 import { useAddToPanier } from '../../hooks/usePanier';
 
-export default function PurchasePanel({ annonce, vendeur }) {
+export default function PurchasePanel({ annonce }) {
   const navigate = useNavigate();
   const { mutate: addToPanier, isPending } = useAddToPanier();
   const [added, setAdded] = useState(false);

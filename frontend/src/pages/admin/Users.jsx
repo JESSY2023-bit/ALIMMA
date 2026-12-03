@@ -12,7 +12,6 @@ import { apiMessage } from "../../utils/adminUtils";
 import { formatDateLong, formatNumber, formatPhoneLocal } from "../../utils/format";
 import { digitsOf } from "../../utils/phone";
 
-const WEEK = 7 * 24 * 3600 * 1000;
 const phone = (tel) => { const l = formatPhoneLocal(digitsOf(tel)); return l ? `+237 ${l}` : "—"; };
 
 export default function Users() {
@@ -27,6 +26,7 @@ export default function Users() {
   const [newRole, setNewRole] = useState("");
   const [roleError, setRoleError] = useState("");
   const [suspendTarget, setSuspendTarget] = useState(null);
+  const [now] = useState(() => Date.now());
 
   const { data, isPending, isError, refetch, isFetching } = useAdminUsers({ q });
   const all = data ?? [];
@@ -38,7 +38,14 @@ export default function Users() {
     ROLES.forEach((r) => { c[r.value] = all.filter((u) => u.role === r.value).length; });
     return c;
   }, [all]);
-  const newThisWeek = useMemo(() => all.filter((u) => Date.now() - new Date(u.date_inscription).getTime() < WEEK).length, [all]);
+  const newThisWeek = useMemo(() => {
+    const week = 7 * 24 * 3600 * 1000;
+    return all.filter((u) => {
+      if (!u.date_inscription) return false;
+      const age = now - new Date(u.date_inscription).getTime();
+      return age >= 0 && age < week;
+    }).length;
+  }, [all]);
   const rows = useMemo(() => (role === "tous" ? all : all.filter((u) => u.role === role)), [all, role]);
   const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZES.users));
   const safePage = Math.min(page, pageCount);
