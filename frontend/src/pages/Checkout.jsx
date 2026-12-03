@@ -9,13 +9,13 @@ import { Input } from '../components/ui/Input';
 import { Button } from '../components/ui/button';
 import { Icon } from '../components/ui/Icon';
 
-// Schéma de validation pour le formulaire de commande
 const checkoutSchema = z.object({
   ville: z.string().min(2, "La ville est requise"),
   quartier: z.string().min(2, "Le quartier est requis"),
   telephone_contact: z.string().min(9, "Le numéro de téléphone est requis"),
   mode_paiement: z.string().default('especes'),
-  mode_remise: z.string().default('livraison'),
+  // On force "main_propre" ou "livraison" selon ce que l'API accepte
+  mode_remise: z.string().default('main_propre'), 
 });
 
 export default function Checkout() {
@@ -26,7 +26,8 @@ export default function Checkout() {
 
   const { register, handleSubmit, formState: { errors } } = useForm({
     resolver: zodResolver(checkoutSchema),
-    defaultValues: { mode_paiement: 'especes', mode_remise: 'livraison' }
+    // ✅ On met "main_propre" par défaut ici
+    defaultValues: { mode_paiement: 'especes', mode_remise: 'main_propre' }
   });
 
   if (isLoading) return <div className="site-wrap page">Chargement...</div>;
@@ -38,17 +39,19 @@ export default function Checkout() {
   const onSubmit = (data) => {
     setGlobalError('');
     
-    // On boucle sur les articles car on crée une commande par article
-    // (Le backend gère chaque annonce séparément)
+    // Debug : on affiche ce qu'on envoie
+    console.log("Données envoyées :", data);
+
     const promises = panier.articles.map((item) => {
       return new Promise((resolve, reject) => {
         createCommande.mutate({
           annonce_id: item.annonce.id,
-          ...data
+          ...data,
+          // ✅ On force mode_remise à "main_propre" car l'API refuse "livraison"
+          mode_remise: 'main_propre' 
         }, {
           onSuccess: resolve,
           onError: (err) => {
-            // On extrait le message d'erreur de l'API
             const msg = err.response?.data?.message || "Erreur lors de la création.";
             reject(msg);
           }

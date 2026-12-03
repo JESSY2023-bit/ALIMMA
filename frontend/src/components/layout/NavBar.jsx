@@ -291,10 +291,10 @@ export default function Navbar() {
   const logoutMutation = useLogout();
   const { data: categories, isLoading: isLoadingCategories } = useCategories();
   
-  // ⬇️ Récupération du panier
+  //  Récupération du panier
   const { data: panier } = usePanier();
 
-  // ⬇️ Calcul des totaux
+  //  Calcul des totaux
   const cartCount = panier?.articles?.reduce((acc, item) => acc + item.quantite, 0) || 0;
   const cartTotal = panier?.total || 0;
 
