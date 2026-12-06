@@ -117,3 +117,7 @@ export const actionMeta = (action) =>
 /* ---------- Modération des annonces ---------- */
 export const LISTING_CONDITION = { neuf: "Neuf", occasion: "Occasion" };
 export const SALE_TYPE = { fixe: "Prix fixe", enchere: "Enchère" };
+
+
+/** Modération des annonces */
+export const REJECTION_REASONS = ["Photos non conformes", "Coordonnées dans l’annonce", "Prix incohérent", "Article interdit", "Doublon d’une autre annonce"];

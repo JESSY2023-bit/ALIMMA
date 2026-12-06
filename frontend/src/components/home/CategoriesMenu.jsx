@@ -1,62 +1,10 @@
-// import { Icon } from '../ui/Icon';
-// import { useCategories } from '../../hooks/useCategories';
-
-// export default function CategoriesMenu() {
-//   const { data: categories, isLoading } = useCategories();
-
-//   // Squelette de chargement
-//   if (isLoading) {
-//     return (
-//       <aside className="panel" style={{ width: '260px', padding: '16px', flexShrink: 0 }}>
-//         <div className="skeleton" style={{ height: '24px', width: '60%', marginBottom: '16px' }}></div>
-//         {[...Array(6)].map((_, i) => (
-//           <div key={i} className="skeleton" style={{ height: '40px', marginBottom: '8px' }}></div>
-//         ))}
-//       </aside>
-//     );
-//   }
-
-//   // On utilise les catégories de l'API ou un fallback
-//   const items = categories?.length ? categories : [
-//     { id: 1, nom: 'Téléphones & tablettes' },
-//     { id: 2, nom: 'Informatique' },
-//     { id: 3, nom: 'Audio & son' },
-//     { id: 4, nom: 'TV & électronique' },
-//     { id: 5, nom: 'Mode & beauté' },
-//   ];
-
-//   return (
-//     <aside className="panel" style={{ width: '260px', padding: '16px', flexShrink: 0 }}>
-//       <h2 className="t-h4" style={{ marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-//         <Icon name="menu" /> Toutes les catégories
-//       </h2>
-//       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '4px' }}>
-//         {items.map((cat) => (
-//           <li key={cat.id}>
-//             <button style={{ 
-//               display: 'flex', alignItems: 'center', justifyContent: 'space-between', 
-//               width: '100%', padding: '10px 12px', border: 'none', background: 'transparent', 
-//               borderRadius: 'var(--rayon-sm)', cursor: 'pointer', textAlign: 'left',
-//               font: '500 14px/1 var(--font-corps)', color: 'var(--texte-principal)'
-//             }}
-//             className="hover-bg-violet-50" // Vous pouvez ajouter ceci dans votre CSS : .hover-bg-violet-50:hover { background: var(--violet-50); color: var(--marque-primaire); }
-//             >
-//               {cat.nom}
-//               <Icon name="chevron_right" size={16} style={{ color: 'var(--neutre-400)' }} />
-//             </button>
-//           </li>
-//         ))}
-//       </ul>
-//     </aside>
-//   );
-// }
 
 
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../ui/Icon';
 import { useCategories } from '../../hooks/useCategories';
-import { categoryPath } from '../../config/navigation';
+//import { categoryPath } from '../../config/navigation';
 
 const MAX_VISIBLE_DEFAULT = 10;
 
