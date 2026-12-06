@@ -1,3 +1,6 @@
+
+
+// // src/pages/Login.jsx
 // import { useEffect, useState } from "react";
 // import { Link, useLocation, useNavigate } from "react-router-dom";
 // import { useForm } from "react-hook-form";
@@ -16,11 +19,14 @@
 //   const navigate = useNavigate();
 //   const location = useLocation();
 //   const toast = useToast();
-//   const { login } = useAuthContext();
+  
+//   // ✅ On récupère getDefaultRoute depuis le contexte
+//   const { login, getDefaultRoute } = useAuthContext(); 
+  
 //   const loginMutation = useLogin();
 //   const verifyOtpMutation = useVerifyOtp();
 
-//   const [otp, setOtp] = useState(null); // { sessionToken, creds }
+//   const [otp, setOtp] = useState(null);
 //   const [otpError, setOtpError] = useState("");
 //   const [badCredentials, setBadCredentials] = useState(false);
 
@@ -29,11 +35,27 @@
 //     defaultValues: { identifiant: "", password: "" },
 //   });
 
-//   // Dès que la personne corrige un champ, l’erreur globale disparaît.
-//   const [identifiant, password] = watch(["identifiant", "password"]);
-//   useEffect(() => setBadCredentials(false), [identifiant, password]);
+//   const identifiant = watch("identifiant");
+//   const password = watch("password");
+  
+//   useEffect(() => {
+//     setBadCredentials(false);
+//   }, [identifiant, password]);
 
-//   const goNext = () => navigate(location.state?.from?.pathname || "/", { replace: true });
+//   // ✅ Nouvelle logique de redirection centralisée
+//   const goNext = () => {
+//     // 1. Si l'utilisateur voulait aller quelque part avant d'être déconnecté
+//     const from = location.state?.from?.pathname;
+//     if (from && from !== "/login" && from !== "/register") {
+//       navigate(from, { replace: true });
+//     } else {
+//       // 2. Sinon, on utilise la route par défaut du rôle (calculée par le contexte)
+//       // Note : on utilise un petit délai car le state user vient d'être mis à jour
+//       setTimeout(() => {
+//         navigate(getDefaultRoute(), { replace: true });
+//       }, 0);
+//     }
+//   };
 
 //   const onSubmit = (data) => {
 //     const creds = { identifiant: normalizeIdentifier(data.identifiant), password: data.password };
@@ -173,6 +195,7 @@
 // }
 
 
+
 // src/pages/Login.jsx
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -188,18 +211,14 @@ import { Button, Icon, Input, Notice, PasswordInput, useToast } from "../compone
 import { maskPhone, normalizeIdentifier } from "../utils/phone";
 import { isNetworkOrServerError } from "../utils/apiErrors";
 
-// Mapping rôle → route d'accueil (doit rester synchro avec AuthContext)
-const ROLE_HOME = {
-  admin:   '/admin',
-  vendeur: '/vendeur',
-  client:  '/',
-};
-
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
-  const { login } = useAuthContext();
+  
+  // ✅ On récupère getDefaultRoute depuis le contexte
+  const { login, getDefaultRoute } = useAuthContext(); 
+  
   const loginMutation = useLogin();
   const verifyOtpMutation = useVerifyOtp();
 
@@ -212,14 +231,26 @@ export default function Login() {
     defaultValues: { identifiant: "", password: "" },
   });
 
-  const [identifiant, password] = watch(["identifiant", "password"]);
-  useEffect(() => setBadCredentials(false), [identifiant, password]);
+  const identifiant = watch("identifiant");
+  const password = watch("password");
+  
+  useEffect(() => {
+    setBadCredentials(false);
+  }, [identifiant, password]);
 
-  // ✅ Redirige vers la page voulue OU vers l'accueil du rôle
-  const goNext = (user) => {
+  // ✅ Nouvelle logique de redirection centralisée
+  const goNext = () => {
+    // 1. Si l'utilisateur voulait aller quelque part avant d'être déconnecté
     const from = location.state?.from?.pathname;
-    const fallback = ROLE_HOME[user?.role] ?? '/';
-    navigate(from || fallback, { replace: true });
+    if (from && from !== "/login" && from !== "/register") {
+      navigate(from, { replace: true });
+    } else {
+      // 2. Sinon, on utilise la route par défaut du rôle (calculée par le contexte)
+      // Note : on utilise un petit délai car le state user vient d'être mis à jour
+      setTimeout(() => {
+        navigate(getDefaultRoute(), { replace: true });
+      }, 0);
+    }
   };
 
   const onSubmit = (data) => {
@@ -231,7 +262,7 @@ export default function Login() {
           setOtp({ sessionToken: response.session_token, creds });
         } else {
           login(response);
-          goNext(response.utilisateur);
+          goNext();
         }
       },
       onError: (error) => {
@@ -255,7 +286,7 @@ export default function Login() {
       {
         onSuccess: (response) => {
           login(response);
-          goNext(response.utilisateur);
+          goNext();
         },
         onError: (error) =>
           setOtpError(error.response?.data?.message || "Code incorrect. Vérifiez les 6 chiffres reçus par SMS."),

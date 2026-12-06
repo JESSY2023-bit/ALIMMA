@@ -32,6 +32,7 @@ import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { AuthProvider } from "./contexts/AuthContext"; // 
 import App from "./App.jsx";
 import "./index.css";
+import "./styles/tunnel-search.css";
 
 const queryClient = new QueryClient({
   defaultOptions: {

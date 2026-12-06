@@ -89,6 +89,7 @@
 // }
 
 
+
 // src/App.jsx
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
@@ -157,6 +158,11 @@ export default function App() {
               </Route>
             </Route>
 
+            {/* TUNNEL DE COMMANDE (D-051) — en-tête épuré, sans navbar ni footer */}
+            <Route element={<ProtectedRoute />}>
+              <Route path="/commander" element={<Checkout />} />
+            </Route>
+
             {/* LAYOUT COMMUN (navbar + footer) */}
             <Route element={<MainLayout />}>
               
@@ -164,6 +170,8 @@ export default function App() {
               <Route path="/" element={<Home />} />
               <Route path="/annonces/:id" element={<AnnonceDetail />} />
                <Route path="/recherche" element={<SearchResults />} />
+               <Route path="/categories" element={<SearchResults />} />
+               <Route path="/categorie/:slug" element={<SearchResults />} /> 
                <Route path="/recherche-carte" element={<SearchMap />} />
               {/* --- ROUTES PROTÉGÉES (Connexion requise) --- */}
               <Route element={<ProtectedRoute />}>
@@ -176,7 +184,6 @@ export default function App() {
 
                 {/* ✅ Panier et Commandes */}
                 <Route path="/panier" element={<Panier />} />
-                <Route path="/commander" element={<Checkout />} />
                 <Route path="/mes-commandes" element={<MesCommandes />} />
                 <Route path="/commandes/:id" element={<CommandeDetail />} />
               </Route>

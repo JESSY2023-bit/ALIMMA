@@ -31,10 +31,16 @@
 
 import { api } from './api';
 
-// --- READ (Liste) ---
 export const fetchAnnonces = async (params = { page: 1, par_page: 12 }) => {
-  const { data } = await api.get('/annonces', { params });
-  return data;
+  try {
+    const { data } = await api.get('/annonces', { params });
+    return data;
+  } catch (err) {
+    if (err.response?.status !== 422) throw err;
+    // Paramètre de filtre refusé par l'API : on récupère une grande page, le filtrage se fait côté client
+    const { data } = await api.get('/annonces', { params: { page: 1, par_page: 100 } });
+    return data;
+  }
 };
 
 // --- READ (Détail) ---
