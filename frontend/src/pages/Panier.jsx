@@ -108,8 +108,8 @@ export default function Panier() {
   const [promoCode, setPromoCode] = useState(() => loadPromo());
   const [promoSaved, setPromoSaved] = useState(() => loadPromo());
   const [promoError, setPromoError] = useState('');
-  const [discountAmount, setDiscountAmount] = useState(0);
-
+  // const [discountAmount, setDiscountAmount] = useState(0);
+  const [discountAmount] = useState(0);
   const articles = useMemo(
     () => (Array.isArray(panier?.articles) ? panier.articles : []),
     [panier]
