@@ -405,6 +405,7 @@ import { apiMessage } from "../../utils/adminUtils";
 import { formatDateLong, formatNumber, formatPhoneLocal } from "../../utils/format";
 import { digitsOf } from "../../utils/phone";
 
+const WEEK = 7 * 24 * 3600 * 1000;
 const phone = (tel) => { const l = formatPhoneLocal(digitsOf(tel)); return l ? `+237 ${l}` : "—"; };
 
 export default function Users() {
@@ -419,7 +420,6 @@ export default function Users() {
   const [newRole, setNewRole] = useState("");
   const [roleError, setRoleError] = useState("");
   const [suspendTarget, setSuspendTarget] = useState(null);
-  const [now] = useState(() => Date.now());
 
   const { data, isPending, isError, error, refetch, isFetching } = useAdminUsers({ q });
 

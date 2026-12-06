@@ -175,8 +175,6 @@ export default function AnnonceGallery({ images = [] }) {
   const [brokenImages, setBrokenImages] = useState({});
   const [prevImages, setPrevImages] = useState(images);
 
-<<<<<<< HEAD
-=======
   // ✅ Reset pendant le render (React re-render immédiatement, sans cascading effect)
   if (images !== prevImages) {
     setPrevImages(images);
@@ -184,7 +182,6 @@ export default function AnnonceGallery({ images = [] }) {
     setBrokenImages({});
   }
 
->>>>>>> abb3cf21dee36d0a115c0aef4b621cf83031e4c6
   const displayImages =
     images.length > 0
       ? images.map(fixImageUrl)
