@@ -404,14 +404,25 @@ AWS_STORAGE_BUCKET_NAME=alimma-medias
 AWS_S3_ENDPOINT_URL=https://<account-id>.r2.cloudflarestorage.com
 AWS_ACCESS_KEY_ID=...
 AWS_SECRET_ACCESS_KEY=...
-# Domaine public R2/Cloudflare CDN, sans https:// ni slash final.
-AWS_S3_CUSTOM_DOMAIN=media.exemple.com
+# Domaine public R2/Cloudflare CDN, sans https://.
+# Avec l'URL de développement R2, indiquez seulement le domaine : le backend
+# ajoute automatiquement le nom du bucket au chemin public.
+AWS_S3_CUSTOM_DOMAIN=pub-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.r2.dev
 AWS_QUERYSTRING_AUTH=False
 ```
 
 `AWS_S3_CUSTOM_DOMAIN` est facultatif : sans lui, l'URL du bucket est utilisée.
 Les fichiers sont convertis en WebP, stockés sous des UUID non devinables dans
 `annonces/<id>/` ou `profils/<id>/`.
+
+Si des URL R2 ont été enregistrées avant cette configuration sans le nom du
+bucket (une URL `...r2.dev/annonces/...` au lieu de
+`...r2.dev/<bucket>/annonces/...`), réparez-les sans modifier les objets R2 :
+
+```bash
+python manage.py reparer_urls_r2 --bucket-name alimma-medias --dry-run
+python manage.py reparer_urls_r2 --bucket-name alimma-medias
+```
 
 ### Migration des médias existants
 

@@ -101,3 +101,43 @@ def test_migrer_medias_est_idempotente_et_sait_simuler(tmp_path):
     utilisateur.refresh_from_db()
     image_annonce.refresh_from_db()
     assert (utilisateur.photo_url, image_annonce.url) == urls_apres_migration
+
+
+@pytest.mark.django_db
+def test_reparer_urls_r2_ajoute_le_bucket_une_seule_fois():
+    """Les URL publiques R2 historiques reçoivent leur bucket sans doublon."""
+    utilisateur = Utilisateur.objects.create_user(
+        nom="URL R2", telephone="+237670001113", password="mot-de-passe-solide",
+        photo_url="https://pub-test.r2.dev/profils/1/avatar.webp",
+    )
+    categorie = Categorie.objects.create(nom="R2", slug="r2")
+    annonce = Annonce.objects.create(
+        vendeur=utilisateur, categorie=categorie, titre="Image R2",
+        description="URL publique historique", prix="1000", ville="Douala",
+    )
+    image_annonce = AnnonceImage.objects.create(
+        annonce=annonce,
+        url="https://pub-test.r2.dev/annonces/1/produit.webp",
+        ordre=0,
+    )
+
+    call_command("reparer_urls_r2", "--bucket-name", "alimma-medias", "--dry-run")
+    utilisateur.refresh_from_db()
+    image_annonce.refresh_from_db()
+    assert utilisateur.photo_url == "https://pub-test.r2.dev/profils/1/avatar.webp"
+    assert image_annonce.url == "https://pub-test.r2.dev/annonces/1/produit.webp"
+
+    call_command("reparer_urls_r2", "--bucket-name", "alimma-medias")
+    utilisateur.refresh_from_db()
+    image_annonce.refresh_from_db()
+    urls_reparees = (utilisateur.photo_url, image_annonce.url)
+    assert urls_reparees == (
+        "https://pub-test.r2.dev/alimma-medias/profils/1/avatar.webp",
+        "https://pub-test.r2.dev/alimma-medias/annonces/1/produit.webp",
+    )
+
+    # Une seconde exécution ne modifie plus les URL déjà corrigées.
+    call_command("reparer_urls_r2", "--bucket-name", "alimma-medias")
+    utilisateur.refresh_from_db()
+    image_annonce.refresh_from_db()
+    assert (utilisateur.photo_url, image_annonce.url) == urls_reparees

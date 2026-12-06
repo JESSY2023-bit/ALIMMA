@@ -150,14 +150,30 @@ STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
 }
 if MEDIA_BACKEND == "s3":
+    nom_bucket_media = os.environ["AWS_STORAGE_BUCKET_NAME"]
+    domaine_public_media = os.environ.get("AWS_S3_CUSTOM_DOMAIN", "").strip()
+
+    # L'URL de développement publique de R2 est associée au compte et
+    # attend le nom du bucket dans le chemin :
+    # ``https://pub-<id>.r2.dev/<bucket>/<objet>``. En revanche, un domaine
+    # personnalisé Cloudflare pointe déjà vers un bucket et ne doit pas
+    # recevoir ce segment.
+    if domaine_public_media.startswith("https://"):
+        domaine_public_media = domaine_public_media.removeprefix("https://")
+    elif domaine_public_media.startswith("http://"):
+        domaine_public_media = domaine_public_media.removeprefix("http://")
+    domaine_public_media = domaine_public_media.rstrip("/")
+    if domaine_public_media.endswith(".r2.dev") and "/" not in domaine_public_media:
+        domaine_public_media = f"{domaine_public_media}/{nom_bucket_media}"
+
     STORAGES["default"] = {
         "BACKEND": "storages.backends.s3.S3Storage",
         "OPTIONS": {
-            "bucket_name": os.environ["AWS_STORAGE_BUCKET_NAME"],
+            "bucket_name": nom_bucket_media,
             "endpoint_url": os.environ.get("AWS_S3_ENDPOINT_URL") or None,
             "access_key": os.environ["AWS_ACCESS_KEY_ID"],
             "secret_key": os.environ["AWS_SECRET_ACCESS_KEY"],
-            "custom_domain": os.environ.get("AWS_S3_CUSTOM_DOMAIN") or None,
+            "custom_domain": domaine_public_media or None,
             # Les médias de la marketplace sont publics : une URL stable est
             # nécessaire pour les réponses API et les CDN Cloudflare.
             "querystring_auth": AWS_QUERYSTRING_AUTH,
