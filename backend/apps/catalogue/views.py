@@ -38,6 +38,8 @@ TextField.register_lookup(TrigramSimilar)
 # Seule la première page du tri par défaut est mise en cache. Les autres pages
 # restent suffisamment variables pour être consultées directement en base.
 PREMIERE_PAGE_ANNONCES_CACHE_KEY = "catalogue:annonces:actives:premiere-page"
+# Nombre maximal d'annonces renvoyées par la recherche sur carte.
+CARTE_MAX_RESULTATS = 200
 
 
 def invalider_cache_annonces_publiques():
@@ -276,10 +278,13 @@ class AnnoncesCarteView(APIView):
             ],
             params=[str(longitude), str(latitude), str(rayon_km * 1000)],
         )
+        # Sans plafond, une recherche sur 100 km à Douala renverrait tout le
+        # catalogue en une seule réponse publique : coûteux pour le serveur et
+        # exploitable pour le saturer. Les plus récentes suffisent à la carte.
         annonces = (
             annonces.select_related("vendeur", "categorie")
             .prefetch_related("images")
-            .order_by("-date_publication", "-id")
+            .order_by("-date_publication", "-id")[:CARTE_MAX_RESULTATS]
         )
         return Response(AnnonceSerializer(annonces, many=True).data)
 

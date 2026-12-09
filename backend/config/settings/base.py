@@ -204,6 +204,9 @@ AUTH_USER_MODEL = "accounts.Utilisateur"
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.BCryptSHA256PasswordHasher"]
 FEATURE_2FA_ENABLED = os.environ.get("FEATURE_2FA_ENABLED", "false").lower() == "true"
 
+# Chemin de l'interface d'administration Django, toujours terminé par « / ».
+ADMIN_URL = os.environ.get("ADMIN_URL", "admin/").strip("/") + "/"
+
 # Les chemins OpenAPI sont déjà préfixés par ``/v1``. Le serveur exposé à
 # Swagger doit donc être une origine seule, sans ce suffixe, pour éviter que
 # le bouton « Try it out » ne construise ``/v1/v1/...``.

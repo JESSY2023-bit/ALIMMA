@@ -279,7 +279,8 @@ Ce qui est en place, et ce qu'il ne faut pas casser :
 | Abus | Quotas DRF par IP réelle (`NUM_PROXIES`) ou par compte : inscription, login, OTP, publication, paiement. |
 | Webhooks | Signature HMAC vérifiée en temps constant, état relu auprès de la passerelle, journal d'audit. |
 | Secrets | Jamais dans le dépôt : uniquement `backend/.env` (ignoré par Git) ou les variables Render. |
-| Production | `DEBUG=False`, HTTPS forcé, HSTS, cookies sécurisés, passerelle simulée interdite. |
+| Production | `DEBUG=False`, HTTPS forcé, HSTS, cookies sécurisés, passerelle simulée interdite, `DJANGO_SECRET_KEY` d'au moins 32 caractères (démarrage refusé sinon), admin Django sur un chemin configurable (`ADMIN_URL`). |
+| Réponses publiques | Volumes bornés : pagination du catalogue, carte plafonnée à 200 annonces. |
 | Logs | JSON avec `request_id`. Jamais de mot de passe, d'OTP, de clé d'API, ni de numéro complet. |
 | Erreurs | Format public `{code, message}` ; aucun détail technique (trace, réponse fournisseur) renvoyé au client. |
 
@@ -379,6 +380,7 @@ Ce qui est en place, et ce qu'il ne faut pas casser :
 
 | Date | Tâche | Résumé |
 |---|---|---|
+| 09/12/2026 | Sécurité | Carte plafonnée à 200 résultats, longueur minimale de `DJANGO_SECRET_KEY` en production, `ADMIN_URL` configurable, `.coverage` retiré du dépôt. |
 | 09/12/2026 | B1 — US-033 | App `paiements` : paiement MTN / Orange via Notch Pay, passerelle simulée, webhooks signés et idempotents, suivi du statut, échéance configurable. |
 | 09/12/2026 | Stock | `Annonce.quantite_disponible` : une commande engage un exemplaire ; réservée au dernier, vendue quand tout est terminé. |
 | 22/11/2026 | A5 à A7 | Montants traçables, worker RQ et notifications, OTP et mot de passe oublié. |

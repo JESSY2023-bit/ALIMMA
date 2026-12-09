@@ -26,6 +26,10 @@ MEDIA_BACKEND = os.environ.get("MEDIA_BACKEND", "s3").lower()
 
 # Les secrets et hôtes publics sont fournis exclusivement par Render.
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
+# Cette clé signe aussi les JWT (HMAC-SHA256) : une clé courte se devine.
+# On refuse de démarrer plutôt que de servir des jetons faciles à forger.
+if len(SECRET_KEY) < 32:
+    raise RuntimeError("DJANGO_SECRET_KEY doit contenir au moins 32 caractères aléatoires.")
 ALLOWED_HOSTS = _env_list("ALLOWED_HOSTS")
 
 # Le proxy HTTPS de Render transmet ce header à l'application Django.

@@ -566,7 +566,11 @@ pas directement sur Internet.
 Avant un déploiement public, prévoyez au minimum :
 
 1. une configuration `config.settings.prod` avec une `DJANGO_SECRET_KEY`
-   aléatoire de plus de 32 caractères et `ALLOWED_HOSTS` renseigné ;
+   aléatoire d'au moins 32 caractères (le démarrage est refusé sinon : elle
+   signe aussi les JWT) et `ALLOWED_HOSTS` renseigné ;
+   générez-la avec `python -c "import secrets; print(secrets.token_urlsafe(50))"`,
+   et définissez `ADMIN_URL` sur un chemin non devinable (ex. `gestion-7f3k2/`)
+   pour ne plus exposer l'admin Django sur `/admin/` ;
 2. les variables `POSTGRES_*` Neon, stockées dans les secrets Render, avec
    `POSTGRES_SSLMODE=require` ;
 3. Redis non exposé au réseau public ;

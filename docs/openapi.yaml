@@ -876,6 +876,7 @@ paths:
     get:
       tags: [Recherche]
       summary: Recherche géographique des annonces (pour affichage carte)
+      description: Renvoie au plus 200 annonces actives, les plus récentes d'abord.
       security: []
       parameters:
         - name: lat
