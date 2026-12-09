@@ -1,7 +1,9 @@
 """Services transactionnels de création de commande."""
 import secrets
+from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import APIException, NotFound, ValidationError
@@ -118,6 +120,14 @@ def creer_commande(*, acheteur, donnees):
             operateur=donnees.get("operateur"),
             montant=commande.montant_total,
             statut=Paiement.Statut.EN_ATTENTE,
+            # Seul le Mobile Money a un délai de paiement : en paiement à la
+            # livraison, l'acheteur paie en espèces au moment de la remise.
+            expire_at=(
+                commande.created_at
+                + timedelta(minutes=settings.PAIEMENT_EXPIRATION_MINUTES)
+                if donnees["mode_paiement"] == Commande.ModePaiement.MOBILE_MONEY
+                else None
+            ),
         )
         Livraison.objects.create(commande=commande, qr_code=_generer_qr_code())
 

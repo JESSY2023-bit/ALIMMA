@@ -271,9 +271,48 @@ CREATE TABLE paiements (
     reference_transaction VARCHAR(100),
     montant             BIGINT NOT NULL,
     statut              statut_paiement NOT NULL DEFAULT 'en_attente',
+    -- Passerelle ayant encaissé (notchpay, simulee) et heure limite Mobile Money.
+    passerelle          VARCHAR(30),
+    expire_at           TIMESTAMPTZ,
     paye_at             TIMESTAMPTZ,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Chaque lancement (ou relance) d'un paiement Mobile Money par l'acheteur.
+-- « reference » est la référence ALIMMA transmise à l'agrégateur.
+CREATE TABLE tentatives_paiement (
+    id                  BIGSERIAL PRIMARY KEY,
+    paiement_id         BIGINT NOT NULL REFERENCES paiements(id) ON DELETE CASCADE,
+    reference           VARCHAR(64) NOT NULL UNIQUE,
+    reference_externe   VARCHAR(100),
+    passerelle          VARCHAR(30) NOT NULL,
+    operateur           VARCHAR(10) NOT NULL,
+    telephone           VARCHAR(20) NOT NULL,
+    montant             BIGINT NOT NULL CHECK (montant >= 0),
+    statut              VARCHAR(20) NOT NULL DEFAULT 'en_attente'
+                        CONSTRAINT tentatives_statut_valide
+                        CHECK (statut IN ('en_attente', 'payee', 'echouee', 'expiree')),
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_tentatives_paiement ON tentatives_paiement(paiement_id, created_at);
+
+-- Journal d'audit des webhooks reçus (corps brut conservé, signature vérifiée).
+CREATE TABLE evenements_paiement (
+    id                  BIGSERIAL PRIMARY KEY,
+    fournisseur         VARCHAR(30) NOT NULL,
+    reference           VARCHAR(64),
+    evenement           VARCHAR(60) NOT NULL,
+    payload             TEXT NOT NULL,
+    signature_valide    BOOLEAN NOT NULL,
+    traite_at           TIMESTAMPTZ,
+    resultat            VARCHAR(200),
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- Idempotence : un événement signé n'est enregistré qu'une fois.
+CREATE UNIQUE INDEX evenements_paiement_uniques
+    ON evenements_paiement(fournisseur, reference, evenement)
+    WHERE signature_valide;
 
 CREATE TABLE livraisons (
     id                  BIGSERIAL PRIMARY KEY,

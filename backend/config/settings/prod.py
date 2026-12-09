@@ -15,6 +15,13 @@ def _env_list(name: str, default: tuple[str, ...] = ()) -> list[str]:
 
 # La production ne doit jamais activer DEBUG, y compris par erreur dans l'env.
 DEBUG = False
+# Aucun paiement ne peut être simulé en production, et la passerelle doit être
+# réelle : une configuration oubliée doit bloquer le démarrage, pas encaisser
+# de faux paiements.
+PAIEMENT_SIMULATION_ACTIVE = False
+PAIEMENT_PASSERELLE = os.environ.get("PAIEMENT_PASSERELLE", "notchpay").strip().lower()
+if PAIEMENT_PASSERELLE == "simulee":
+    raise RuntimeError("La passerelle de paiement simulée est interdite en production.")
 MEDIA_BACKEND = os.environ.get("MEDIA_BACKEND", "s3").lower()
 
 # Les secrets et hôtes publics sont fournis exclusivement par Render.

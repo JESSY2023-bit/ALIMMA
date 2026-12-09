@@ -398,6 +398,45 @@ components:
         telephone_contact: { type: string, example: "+237670000001" }
         code_promo: { type: string, maxLength: 30, nullable: true }
 
+    PaiementInitRequest:
+      type: object
+      required: [telephone, operateur]
+      properties:
+        telephone:
+          type: string
+          example: "+237670000000"
+          description: Numéro débité (6XXXXXXXX ou +2376XXXXXXXX), peut différer du compte.
+        operateur: { type: string, enum: [mtn, orange] }
+
+    PaiementStatut:
+      type: object
+      properties:
+        commande_id: { type: integer }
+        mode_paiement: { type: string, enum: [mobile_money, cod] }
+        statut:
+          type: string
+          enum: [en_attente, paye, echoue, rembourse]
+          description: >-
+            ``echoue`` : la dernière tentative a échoué, l'acheteur peut relancer
+            jusqu'à ``expire_at``. Une fois ``paye``, la commande passe
+            ``attente_vendeur``.
+        montant: { type: integer, description: Montant en FCFA. }
+        operateur: { type: string, enum: [mtn, orange], nullable: true }
+        reference: { type: string, nullable: true, description: Référence de la dernière tentative. }
+        statut_tentative:
+          type: string
+          nullable: true
+          enum: [en_attente, payee, echouee, expiree]
+        expire_at: { type: string, format: date-time, nullable: true }
+        paye_at: { type: string, format: date-time, nullable: true }
+
+    PaiementSimulationRequest:
+      type: object
+      required: [resultat]
+      properties:
+        resultat: { type: string, enum: [succes, echec, expiration] }
+        montant: { type: integer, minimum: 0, description: Montant annoncé par la fausse passerelle. }
+
     HistoriqueStatutCommande:
       type: object
       properties:
@@ -1192,34 +1231,111 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
 
   # -------------------------------------------------------------- PAIEMENTS
-  /v1/paiements/mobile-money/initier:
+  /v1/commandes/{id}/paiement:
     post:
       tags: [Paiements]
-      summary: Initier un paiement Mobile Money (MTN/Orange) pour une commande
+      operationId: commandes_paiement_create
+      summary: Payer une commande par Mobile Money (MTN ou Orange)
+      description: >-
+        Réservé à l'acheteur d'une commande ``mobile_money`` encore en
+        ``attente_paiement``. Crée une tentative et envoie l'invite USSD sur le
+        téléphone indiqué ; l'acheteur valide avec son code secret. Peut être
+        rappelé pour relancer après un échec, tant que ``expire_at`` n'est pas
+        dépassé. Limité à 10 demandes par heure et par compte.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
       requestBody:
+        required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [commande_id, operateur, numero_payeur]
-              properties:
-                commande_id: { type: integer }
-                operateur: { type: string, enum: [mtn, orange] }
-                numero_payeur: { type: string }
+            schema: { $ref: '#/components/schemas/PaiementInitRequest' }
       responses:
-        '202': { description: "Demande envoyée à l'opérateur, en attente de validation OTP côté utilisateur" }
+        '202':
+          description: Demande transmise ; suivre ensuite GET /v1/commandes/{id}/paiement.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaiementStatut' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: "PHONE_NOT_VERIFIED, ou le compte n'est pas l'acheteur." }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: >-
+            PAYMENT_NOT_APPLICABLE (commande COD ou n'attendant plus de paiement),
+            PAYMENT_ALREADY_DONE ou PAYMENT_EXPIRED.
+        '422': { description: Téléphone ou opérateur invalide (VALIDATION_ERROR). }
+        '429': { description: Trop de demandes (RATE_LIMITED). }
+        '502': { description: Agrégateur indisponible (PAYMENT_GATEWAY_ERROR). }
+    get:
+      tags: [Paiements]
+      operationId: commandes_paiement_retrieve
+      summary: Suivre le paiement d'une commande
+      description: >-
+        Visible des participants de la commande. Le frontend l'interroge toutes
+        les 5 secondes après POST ; si un webhook a été perdu, le serveur relit
+        l'état chez l'agrégateur au plus une fois toutes les 15 secondes.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Statut courant.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaiementStatut' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
-  /v1/paiements/mobile-money/callback:
+  /v1/paiements/webhook/{fournisseur}:
     post:
       tags: [Paiements]
-      summary: Webhook de confirmation appelé par l'API MTN/Orange
+      operationId: paiements_webhook
+      summary: Webhook signé de l'agrégateur de paiement
+      description: >-
+        Appelé par l'agrégateur (``notchpay``), jamais par le frontend.
+        Authentifié par la signature HMAC-SHA256 hexadécimale du corps brut
+        (en-tête ``X-Notch-Signature``, clé ``NOTCHPAY_WEBHOOK_SECRET``). Chaque
+        webhook est journalisé, puis l'état réel est relu auprès de
+        l'agrégateur avant toute mise à jour. Idempotent : un webhook rejoué ne
+        change rien.
       security: []
+      parameters:
+        - name: fournisseur
+          in: path
+          required: true
+          schema: { type: string, enum: [notchpay, simulee] }
       requestBody:
         content:
           application/json:
             schema: { type: object }
       responses:
-        '200': { description: Callback traité }
+        '200': { description: Événement enregistré (même s'il est ignoré). }
+        '403': { description: Signature invalide (INVALID_SIGNATURE). }
+        '404': { description: Fournisseur inconnu ou non activé. }
+
+  /v1/dev/paiements/{reference}/simuler:
+    post:
+      tags: [Paiements]
+      operationId: dev_paiements_simuler
+      summary: "[Dev] Simuler la réussite ou l'échec d'un paiement"
+      description: >-
+        Disponible uniquement en développement (``PAIEMENT_SIMULATION_ACTIVE``),
+        404 en production. Fait passer un webhook signé de la passerelle simulée
+        par le traitement réel.
+      security: []
+      parameters:
+        - { name: reference, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaiementSimulationRequest' }
+      responses:
+        '200':
+          description: Statut du paiement après simulation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaiementStatut' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: Issue inconnue (VALIDATION_ERROR). }
 
   /v1/paiements/{id}/confirmer-especes:
     post:

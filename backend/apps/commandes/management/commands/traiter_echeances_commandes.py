@@ -1,6 +1,7 @@
 """Annule les commandes dont le vendeur ou le paiement n'a pas répondu à temps."""
 from datetime import timedelta
 
+from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
@@ -17,7 +18,12 @@ class Command(BaseCommand):
         """Traite les deux délais en s'appuyant sur la machine d'états."""
         maintenant = timezone.now()
         regles = (
-            (Commande.Statut.ATTENTE_PAIEMENT, timedelta(minutes=15), "Paiement expiré."),
+            # Même délai que celui affiché à l'acheteur (Paiement.expire_at).
+            (
+                Commande.Statut.ATTENTE_PAIEMENT,
+                timedelta(minutes=settings.PAIEMENT_EXPIRATION_MINUTES),
+                "Paiement expiré.",
+            ),
             (Commande.Statut.ATTENTE_VENDEUR, timedelta(hours=24), "Réponse vendeur expirée."),
         )
         total = 0

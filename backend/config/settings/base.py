@@ -30,6 +30,9 @@ def declarer_operations_publiques(result, generator, request, public):
         ("/v1/admin/categories", "get"),
         ("/v1/annonces", "get"),
         ("/v1/annonces/carte", "get"),
+        # Authentifiés par signature HMAC (webhook) ou réservés au développement.
+        ("/v1/paiements/webhook/{fournisseur}", "post"),
+        ("/v1/dev/paiements/{reference}/simuler", "post"),
     ):
         operation = paths.get(path, {}).get(methode)
         if operation is not None:
@@ -68,6 +71,7 @@ INSTALLED_APPS = [
     "apps.moderation",
     "apps.administration",
     "apps.notifications",
+    "apps.paiements",
 ]
 
 # CORS doit rester avant CommonMiddleware pour traiter les requêtes du client
@@ -235,6 +239,9 @@ REST_FRAMEWORK = {
         "otp": os.environ.get("THROTTLE_OTP_RATE", "3/hour"),
         "publication": os.environ.get("THROTTLE_PUBLICATION_RATE", "20/day"),
         "public": os.environ.get("THROTTLE_PUBLIC_RATE", "120/minute"),
+        # Chaque demande de paiement déclenche une invite USSD sur le
+        # téléphone de l'acheteur : on limite les relances abusives.
+        "paiement": os.environ.get("THROTTLE_PAIEMENT_RATE", "10/hour"),
     },
     # DRF interprète X-Forwarded-For selon cette même topologie de proxy.
     "NUM_PROXIES": int(os.environ.get("NUM_PROXIES", "0")),
@@ -397,3 +404,26 @@ SMS_API_URL = os.environ.get("SMS_API_URL", "")
 SMS_API_KEY = os.environ.get("SMS_API_KEY", "")
 SMS_SENDER = os.environ.get("SMS_SENDER", "ALIMMA")
 SMS_COST_FCFA = int(os.environ.get("SMS_COST_FCFA", "0"))
+
+# --- Paiement Mobile Money (B1) ---
+# Passerelle utilisée pour encaisser : « simulee » (aucun appel réseau, pour le
+# développement et les tests) ou « notchpay » (agrégateur MTN / Orange réel).
+PAIEMENT_PASSERELLE = os.environ.get("PAIEMENT_PASSERELLE", "simulee").strip().lower()
+# Délai laissé à l'acheteur pour payer après la création de sa commande. Passé
+# ce délai, la commande est annulée et l'annonce est remise en vente.
+PAIEMENT_EXPIRATION_MINUTES = int(os.environ.get("PAIEMENT_EXPIRATION_MINUTES", "15"))
+# La route /v1/dev/paiements/{ref}/simuler n'existe qu'en développement : la
+# production force cette valeur à False dans prod.py.
+PAIEMENT_SIMULATION_ACTIVE = False
+# Clés Notch Pay : la clé publique sert à encaisser, la clé privée aux
+# opérations sensibles (reversements, remboursements), et la clé de hachage
+# (« Hash Key » du webhook) à vérifier que les webhooks viennent bien de Notch Pay.
+NOTCHPAY_API_URL = os.environ.get("NOTCHPAY_API_URL", "https://api.notchpay.co").rstrip("/")
+NOTCHPAY_PUBLIC_KEY = os.environ.get("NOTCHPAY_PUBLIC_KEY", "")
+NOTCHPAY_PRIVATE_KEY = os.environ.get("NOTCHPAY_PRIVATE_KEY", "")
+NOTCHPAY_WEBHOOK_SECRET = os.environ.get("NOTCHPAY_WEBHOOK_SECRET", "")
+# Secret de signature des webhooks de la passerelle simulée. Il n'a de sens
+# qu'en local : la passerelle simulée est refusée en production.
+PAIEMENT_SIMULATION_SECRET = os.environ.get(
+    "PAIEMENT_SIMULATION_SECRET", "secret-de-simulation-local"
+)

@@ -203,11 +203,19 @@ class Paiement(models.Model):
     operateur = OperateurMobileMoneyField(
         max_length=10, choices=Operateur.choices, null=True, blank=True
     )
+    # Référence ALIMMA de la tentative Mobile Money qui a réellement encaissé
+    # (voir ``paiements.TentativePaiement``). Vide tant que rien n'est payé.
     reference_transaction = models.CharField(max_length=100, null=True, blank=True)
     montant = models.PositiveBigIntegerField()
     statut = StatutPaiementField(
         max_length=20, choices=Statut.choices, default=Statut.EN_ATTENTE
     )
+    # Passerelle ayant encaissé (« notchpay », « simulee »…), utile aux
+    # remboursements et reversements qui doivent repasser par la même.
+    passerelle = models.CharField(max_length=30, null=True, blank=True)
+    # Heure limite de paiement Mobile Money : au-delà, la commande est annulée
+    # et toute nouvelle demande de paiement est refusée.
+    expire_at = models.DateTimeField(null=True, blank=True)
     paye_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now, db_default=Now())
 

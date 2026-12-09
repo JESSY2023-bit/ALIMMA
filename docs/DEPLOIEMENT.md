@@ -494,6 +494,69 @@ Les deux services doivent recevoir les mêmes variables `POSTGRES_*`,
 `REDIS_URL`/`RQ_REDIS_URL`, `DJANGO_SETTINGS_MODULE=config.settings.prod` et
 les secrets SMS/e-mail nécessaires.
 
+## Paiement Mobile Money (Notch Pay)
+
+ALIMMA encaisse MTN MoMo et Orange Money via l'agrégateur **Notch Pay**. Le
+code propre à Notch Pay est isolé dans
+`backend/apps/paiements/passerelles/notchpay.py` ; changer d'agrégateur revient
+à écrire une autre passerelle (voir `docs/BACKEND.md`).
+
+### En local : passerelle simulée
+
+Par défaut, `PAIEMENT_PASSERELLE=simulee` : aucun appel réseau, aucun argent
+réel. Après `POST /v1/commandes/{id}/paiement`, décidez de l'issue avec :
+
+```bash
+curl -X POST http://localhost:8000/v1/dev/paiements/<reference>/simuler \
+  -H "Content-Type: application/json" -d '{"resultat": "succes"}'
+```
+
+`resultat` vaut `succes`, `echec` ou `expiration`. Cette route n'existe qu'avec
+`config.settings.dev` ; elle répond 404 en production.
+
+### Sandbox puis production Notch Pay
+
+1. Dans [business.notchpay.co](https://business.notchpay.co), choisissez
+   l'environnement **Sandbox** et copiez la clé publique (`pk_test_…`), la clé
+   privée et la **Hash Key** du webhook (`hsk_test_…`).
+2. Déclarez le webhook vers
+   `https://<domaine-backend>/v1/paiements/webhook/notchpay` avec au moins les
+   événements `payment.complete`, `payment.failed`, `payment.canceled` et
+   `payment.expired`.
+3. Renseignez dans Render (jamais dans le dépôt) :
+
+   ```dotenv
+   PAIEMENT_PASSERELLE=notchpay
+   PAIEMENT_EXPIRATION_MINUTES=15
+   NOTCHPAY_PUBLIC_KEY=pk_test_...
+   NOTCHPAY_PRIVATE_KEY=...
+   NOTCHPAY_WEBHOOK_SECRET=hsk_test_...
+   THROTTLE_PAIEMENT_RATE=10/hour
+   ```
+
+4. Testez avec les numéros de la sandbox : `+237670000000` (MTN, succès),
+   `+237670000001` (solde insuffisant), `+237690000000` (Orange, succès).
+5. Pour passer en production, remplacez les trois clés par celles de
+   l'environnement **Production** et redéclarez le webhook avec la Hash Key de
+   production.
+
+`config.settings.prod` refuse de démarrer si `PAIEMENT_PASSERELLE=simulee`.
+
+### Sécurité et exploitation
+
+- Un webhook n'est jamais cru sur parole : sa signature HMAC est vérifiée,
+  puis l'état réel est relu par `GET /payments/{reference}` avant toute mise à
+  jour. Le montant et la devise (`XAF`) doivent correspondre exactement.
+- Tous les webhooks sont journalisés dans `evenements_paiement`, y compris
+  ceux dont la signature est invalide (à surveiller : tentative de fraude).
+- Les anomalies (montant incohérent, double encaissement, paiement reçu après
+  annulation) sont écrites en `ERROR` dans les logs et remontent dans Sentry :
+  elles demandent un remboursement manuel jusqu'à la tâche B2.
+- Si un webhook se perd, le suivi `GET /v1/commandes/{id}/paiement` relit
+  l'état chez Notch Pay au plus une fois toutes les 15 secondes.
+- Les commandes non payées sont annulées après `PAIEMENT_EXPIRATION_MINUTES`
+  par `traiter_echeances_commandes` (scheduler RQ, toutes les 5 minutes).
+
 ## Préparation de la production
 
 La configuration Compose actuelle est conçue pour le développement : elle
