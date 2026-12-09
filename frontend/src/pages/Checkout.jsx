@@ -1,3 +1,5 @@
+
+
 // // src/pages/Checkout.jsx — Tunnel de commande en 3 étapes (D-051) : Livraison → Paiement → Récapitulatif.
 // // Rendu hors MainLayout (en-tête épuré : logo, étapes, « Paiement sécurisé »).
 // import { useEffect, useMemo, useState } from 'react';
@@ -31,8 +33,10 @@
 //   const createCommande = useCreateCommande();
 //   const removeFromPanier = useRemoveFromPanier();
 
-//   const [step, setStep] = useState(1);
+//   // ✅ Adresse chargée une seule fois, et `step` initialisé en conséquence (plus de useEffect)
 //   const [adresse, setAdresse] = useState(() => loadAdresse());
+//   const [step, setStep] = useState(() => (loadAdresse() ? 2 : 1));
+
 //   const [method, setMethod] = useState('cod');
 //   const [promo, setPromo] = useState(() => loadPromo());
 //   const [promoInput, setPromoInput] = useState(() => loadPromo());
@@ -43,9 +47,6 @@
 //   const sousTotal = Number(panier?.sous_total ?? 0);
 //   const livraison = Number(panier?.frais_livraison ?? articles.length * FRAIS_PAR_COLIS);
 //   const total = Number(panier?.total ?? sousTotal + livraison);
-
-//   // Adresse déjà connue → on saute directement à l'étape Paiement (« un clic suffit »).
-//   useEffect(() => { if (adresse && step === 1) setStep(2); /* eslint-disable-next-line */ }, []);
 
 //   const form = useForm({
 //     resolver: zodResolver(livraisonSchema),
@@ -321,7 +322,6 @@
 // }
 
 
-
 // src/pages/Checkout.jsx — Tunnel de commande en 3 étapes (D-051) : Livraison → Paiement → Récapitulatif.
 // Rendu hors MainLayout (en-tête épuré : logo, étapes, « Paiement sécurisé »).
 import { useEffect, useMemo, useState } from 'react';
@@ -344,9 +344,10 @@ const FRAIS_PAR_COLIS = 1500;
 
 const METHODS = [
   { id: 'cod', label: 'Paiement à la livraison', hint: 'En espèces, au livreur', badge: 'FCFA', tone: 'cash', enabled: true },
-  { id: 'mtn', label: 'MTN Mobile Money', hint: 'Bientôt disponible', badge: 'MoMo', tone: 'mtn', enabled: false },
-  { id: 'orange', label: 'Orange Money', hint: 'Bientôt disponible', badge: 'OM', tone: 'om', enabled: false },
+  { id: 'mtn', label: 'MTN Mobile Money', hint: 'Depuis votre téléphone', badge: 'MoMo', tone: 'mtn', enabled: true },
+  { id: 'orange', label: 'Orange Money', hint: 'Depuis votre téléphone', badge: 'OM', tone: 'om', enabled: true },
 ];
+const METHOD_LABEL = { cod: 'Paiement à la livraison, en espèces', mtn: 'MTN Mobile Money', orange: 'Orange Money' };
 
 export default function Checkout() {
   const navigate = useNavigate();
@@ -355,10 +356,8 @@ export default function Checkout() {
   const createCommande = useCreateCommande();
   const removeFromPanier = useRemoveFromPanier();
 
-  // ✅ Adresse chargée une seule fois, et `step` initialisé en conséquence (plus de useEffect)
+  const [step, setStep] = useState(1);
   const [adresse, setAdresse] = useState(() => loadAdresse());
-  const [step, setStep] = useState(() => (loadAdresse() ? 2 : 1));
-
   const [method, setMethod] = useState('cod');
   const [promo, setPromo] = useState(() => loadPromo());
   const [promoInput, setPromoInput] = useState(() => loadPromo());
@@ -369,6 +368,9 @@ export default function Checkout() {
   const sousTotal = Number(panier?.sous_total ?? 0);
   const livraison = Number(panier?.frais_livraison ?? articles.length * FRAIS_PAR_COLIS);
   const total = Number(panier?.total ?? sousTotal + livraison);
+
+  // Adresse déjà connue → on saute directement à l'étape Paiement (« un clic suffit »).
+  useEffect(() => { if (adresse && step === 1) setStep(2); /* eslint-disable-next-line */ }, []);
 
   const form = useForm({
     resolver: zodResolver(livraisonSchema),
@@ -417,7 +419,8 @@ export default function Checkout() {
       articles.map((item) =>
         createCommande.mutateAsync({
           annonce_id: item.annonce.id,
-          mode_paiement: MODE_PAIEMENT_COD,
+          mode_paiement: method === 'cod' ? MODE_PAIEMENT_COD : 'mobile_money',
+          ...(method !== 'cod' ? { operateur: method } : {}),
           mode_remise: MODE_REMISE_DEFAUT,
           ville: adresse.ville,
           quartier: adresse.quartier,
@@ -542,10 +545,17 @@ export default function Checkout() {
                   </button>
                 ))}
               </div>
-              <div className="tn-note tn-note--cash">
-                <Icon name="payments" size={22} />
-                <p>Préparez <strong>{formatFcfa(total)} en espèces</strong>, de préférence l’appoint. Vous payez le livreur après avoir vérifié le colis.</p>
-              </div>
+              {method === 'cod' ? (
+                <div className="tn-note tn-note--cash">
+                  <Icon name="payments" size={22} />
+                  <p>Préparez <strong>{formatFcfa(total)} en espèces</strong>, de préférence l’appoint. Vous payez le livreur après avoir vérifié le colis.</p>
+                </div>
+              ) : (
+                <div className="tn-note tn-note--info">
+                  <Icon name="smartphone" size={22} />
+                  <p>Vous réglez <strong>{formatFcfa(total)}</strong> avec {method === 'mtn' ? 'MTN Mobile Money' : 'Orange Money'} depuis le numéro <strong>+237 {adresse?.telephone_contact}</strong>. Gardez votre téléphone à portée de main.</p>
+                </div>
+              )}
               <div className="tn-actions">
                 <Button size="lg" onClick={() => setStep(3)}>Continuer vers le récapitulatif <Icon name="arrow_forward" size={20} /></Button>
               </div>
@@ -556,7 +566,7 @@ export default function Checkout() {
               <span className="tn-check"><Icon name="check" size={18} /></span>
               <div className="tn-done__body">
                 <h2 className="tn-card__title">2. Paiement</h2>
-                <p>Paiement à la livraison, en espèces</p>
+                <p>{METHOD_LABEL[method]}</p>
               </div>
               <button type="button" className="tn-link" onClick={() => setStep(2)}>Modifier</button>
             </section>
@@ -626,7 +636,7 @@ export default function Checkout() {
               <Icon name="check" size={20} /> Confirmer la commande · {formatFcfa(total)}
             </Button>
             <p className="tn-fine tn-fine--center">
-              {canConfirm ? 'Adresse et paiement préremplis : un clic suffit. Vous payez au livreur.' : 'Renseignez la livraison pour confirmer.'}
+              {canConfirm ? (method === 'cod' ? 'Adresse et paiement préremplis : un clic suffit. Vous payez au livreur.' : 'Adresse et paiement préremplis : un clic suffit.') : 'Renseignez la livraison pour confirmer.'}
             </p>
           </div>
 

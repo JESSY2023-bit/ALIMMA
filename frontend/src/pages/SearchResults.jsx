@@ -1,8 +1,7 @@
 
 
-
 // // src/pages/SearchResults.jsx — Liste des annonces + filtres (D-031). L'URL est la source de vérité (partageable, bouton retour OK).
-// import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+// import { useCallback, useEffect, useMemo, useState } from 'react';
 // import { Link, useParams, useSearchParams } from 'react-router-dom';
 // import { useAnnonces } from '../hooks/useAnnonces';
 // import { useCategories } from '../hooks/useCategories';
@@ -55,13 +54,15 @@
 //   const [prix, setPrix] = useState({ min: f.prix_min, max: f.prix_max });
 //   const dMin = useDebounce(prix.min, 500);
 //   const dMax = useDebounce(prix.max, 500);
-//   const applied = useRef({ min: f.prix_min, max: f.prix_max });
+
+//   // ✅ Plus de ref/state `applied` : on compare directement à l'URL (source de vérité)
 //   useEffect(() => {
-//     if (dMin === applied.current.min && dMax === applied.current.max) return;
-//     applied.current = { min: dMin, max: dMax };
-//     update({ prix_min: dMin, prix_max: dMax });
-//     // eslint-disable-next-line react-hooks/exhaustive-deps
-//   }, [dMin, dMax]);
+//     if (dMin === f.prix_min && dMax === f.prix_max) return;
+//     update({
+//       prix_min: dMin,
+//       prix_max: dMax,
+//     });
+//   }, [dMin, dMax, f.prix_min, f.prix_max, update]);
 
 //   const cats = useCategories();
 //   const categories = useMemo(() => flatten(cats.data), [cats.data]);
@@ -84,7 +85,6 @@
 //   });
 
 //   // Filet de sécurité : si le backend ignore un paramètre, on filtre/trie quand même la page reçue.
-//   // ✅ ajout de `categorieId` et `f.q` dans les dépendances
 //   const annonces = useMemo(() => {
 //     let list = Array.isArray(data?.data) ? [...data.data] : [];
 //     const lc = (s) => String(s || '').toLowerCase();
@@ -105,10 +105,9 @@
 //   const total = pagination?.total ?? annonces.length;
 //   const totalPages = pagination?.total_pages ?? 1;
 
-//   // ✅ Handler stable, hors du tableau `chips`, pour ne plus lire la ref pendant le render
+//   // ✅ Plus de ref/state `applied` : on remet juste les prix à zéro
 //   const clearPrix = useCallback(() => {
 //     setPrix({ min: '', max: '' });
-//     applied.current = { min: '', max: '' };
 //     update({ prix_min: '', prix_max: '' });
 //   }, [update]);
 
@@ -123,7 +122,7 @@
 //     f.type_vente && { k: 'tv', label: f.type_vente === 'enchere' ? 'Enchères' : 'Prix fixe', clear: () => update({ type_vente: '' }) },
 //   ].filter(Boolean);
 
-//   // ✅ `reset` délègue à `clearPrix` pour éviter d'écrire dans la ref dans une autre closure de render
+//   // ✅ `reset` délègue à `clearPrix` (stable)
 //   const reset = useCallback(() => {
 //     clearPrix();
 //     setSp(f.q ? { q: f.q } : {}, { replace: true });
@@ -223,7 +222,7 @@
 //                 </select>
 //               </label>
 //               <div className="sr-view" role="group" aria-label="Affichage">
-//                 <button type="button" aria-pressed={f.vue === 'grille'} aria-label="Grille" onClick={() => update({ vue: 'grille' }, )}><Icon name="grid_view" size={20} /></button>
+//                 <button type="button" aria-pressed={f.vue === 'grille'} aria-label="Grille" onClick={() => update({ vue: 'grille' })}><Icon name="grid_view" size={20} /></button>
 //                 <button type="button" aria-pressed={f.vue === 'liste'} aria-label="Liste" onClick={() => update({ vue: 'liste' })}><Icon name="view_list" size={20} /></button>
 //               </div>
 //             </div>
@@ -293,7 +292,7 @@
 
 
 // src/pages/SearchResults.jsx — Liste des annonces + filtres (D-031). L'URL est la source de vérité (partageable, bouton retour OK).
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAnnonces } from '../hooks/useAnnonces';
 import { useCategories } from '../hooks/useCategories';
@@ -335,26 +334,24 @@ export default function SearchResults() {
     page: Math.max(1, parseInt(sp.get('page') || '1', 10)),
   };
 
-  const update = useCallback((patch) => {
+  const update = (patch) => {
     const next = new URLSearchParams(sp);
     Object.entries(patch).forEach(([k, v]) => (v === '' || v == null ? next.delete(k) : next.set(k, v)));
     if (!('page' in patch)) next.delete('page'); // tout changement de filtre revient à la page 1
     setSp(next, { replace: true });
-  }, [sp, setSp]);
+  };
 
   // Les prix sont appliqués après une courte pause pour ne pas relancer la requête à chaque frappe.
   const [prix, setPrix] = useState({ min: f.prix_min, max: f.prix_max });
   const dMin = useDebounce(prix.min, 500);
   const dMax = useDebounce(prix.max, 500);
-
-  // ✅ Plus de ref/state `applied` : on compare directement à l'URL (source de vérité)
+  const applied = useRef({ min: f.prix_min, max: f.prix_max });
   useEffect(() => {
-    if (dMin === f.prix_min && dMax === f.prix_max) return;
-    update({
-      prix_min: dMin,
-      prix_max: dMax,
-    });
-  }, [dMin, dMax, f.prix_min, f.prix_max, update]);
+    if (dMin === applied.current.min && dMax === applied.current.max) return;
+    applied.current = { min: dMin, max: dMax };
+    update({ prix_min: dMin, prix_max: dMax });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dMin, dMax]);
 
   const cats = useCategories();
   const categories = useMemo(() => flatten(cats.data), [cats.data]);
@@ -383,42 +380,26 @@ export default function SearchResults() {
     if (f.prix_min) list = list.filter((a) => Number(a.prix) >= Number(f.prix_min));
     if (f.prix_max) list = list.filter((a) => Number(a.prix) <= Number(f.prix_max));
     if (f.etat) list = list.filter((a) => a.etat === f.etat);
-    if (categorieId) list = list.filter((a) => String(a.categorie_id) === String(categorieId));
-    if (f.q) list = list.filter((a) => `${a.titre} ${a.description}`.toLowerCase().includes(f.q.toLowerCase()));
     if (f.type_vente) list = list.filter((a) => a.type_vente === f.type_vente);
     if (f.ville) list = list.filter((a) => lc(a.ville).includes(lc(f.ville)));
     if (f.quartier) list = list.filter((a) => lc(a.quartier).includes(lc(f.quartier)));
     if (f.tri === 'prix_asc') list.sort((a, b) => Number(a.prix) - Number(b.prix));
     if (f.tri === 'prix_desc') list.sort((a, b) => Number(b.prix) - Number(a.prix));
     return list;
-  }, [data, f.prix_min, f.prix_max, f.etat, f.type_vente, f.ville, f.quartier, f.tri, f.q, categorieId]);
+  }, [data, f.prix_min, f.prix_max, f.etat, f.type_vente, f.ville, f.quartier, f.tri]);
 
   const pagination = data?.pagination;
   const total = pagination?.total ?? annonces.length;
   const totalPages = pagination?.total_pages ?? 1;
 
-  // ✅ Plus de ref/state `applied` : on remet juste les prix à zéro
-  const clearPrix = useCallback(() => {
-    setPrix({ min: '', max: '' });
-    update({ prix_min: '', prix_max: '' });
-  }, [update]);
-
   const chips = [
-    (f.prix_min || f.prix_max) && {
-      k: 'prix',
-      label: `${f.prix_min ? formatFcfa(f.prix_min).replace(' FCFA', '') : '0'} – ${f.prix_max ? formatFcfa(f.prix_max) : 'et plus'}`,
-      clear: clearPrix,
-    },
+    (f.prix_min || f.prix_max) && { k: 'prix', label: `${f.prix_min ? formatFcfa(f.prix_min).replace(' FCFA', '') : '0'} – ${f.prix_max ? formatFcfa(f.prix_max) : 'et plus'}`, clear: () => { setPrix({ min: '', max: '' }); applied.current = { min: '', max: '' }; update({ prix_min: '', prix_max: '' }); } },
     (f.ville || f.quartier) && { k: 'lieu', label: [f.quartier, f.ville].filter(Boolean).join(', '), clear: () => update({ ville: '', quartier: '' }) },
     f.etat && { k: 'etat', label: f.etat === 'neuf' ? 'Neuf' : 'Occasion', clear: () => update({ etat: '' }) },
     f.type_vente && { k: 'tv', label: f.type_vente === 'enchere' ? 'Enchères' : 'Prix fixe', clear: () => update({ type_vente: '' }) },
   ].filter(Boolean);
 
-  // ✅ `reset` délègue à `clearPrix` (stable)
-  const reset = useCallback(() => {
-    clearPrix();
-    setSp(f.q ? { q: f.q } : {}, { replace: true });
-  }, [clearPrix, f.q, setSp]);
+  const reset = () => { setPrix({ min: '', max: '' }); applied.current = { min: '', max: '' }; setSp(f.q ? { q: f.q } : {}, { replace: true }); };
 
   const titre = f.q ? `Résultats pour « ${f.q} »` : categorieActive?.nom || 'Toutes les annonces';
 
@@ -514,7 +495,7 @@ export default function SearchResults() {
                 </select>
               </label>
               <div className="sr-view" role="group" aria-label="Affichage">
-                <button type="button" aria-pressed={f.vue === 'grille'} aria-label="Grille" onClick={() => update({ vue: 'grille' })}><Icon name="grid_view" size={20} /></button>
+                <button type="button" aria-pressed={f.vue === 'grille'} aria-label="Grille" onClick={() => update({ vue: 'grille' }, )}><Icon name="grid_view" size={20} /></button>
                 <button type="button" aria-pressed={f.vue === 'liste'} aria-label="Liste" onClick={() => update({ vue: 'liste' })}><Icon name="view_list" size={20} /></button>
               </div>
             </div>
