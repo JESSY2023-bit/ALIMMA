@@ -401,6 +401,38 @@ CREATE TABLE comptes_reversement (
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Litiges (B4) : au plus un par commande, ouvert par l'acheteur dans les
+-- 72 h après la livraison ; réponse unique du vendeur sous 48 h ; décision
+-- d'un modérateur (vendeur | acheteur | partiel) appliquée au séquestre.
+CREATE TABLE litiges (
+    id                  BIGSERIAL PRIMARY KEY,
+    commande_id         BIGINT NOT NULL UNIQUE REFERENCES commandes(id),
+    ouvert_par_id       BIGINT NOT NULL REFERENCES utilisateurs(id),
+    motif               VARCHAR(20) NOT NULL,       -- non_recu | non_conforme | endommage | autre
+    description         TEXT NOT NULL,
+    statut              VARCHAR(20) NOT NULL DEFAULT 'ouvert',
+        -- ouvert | en_examen | resolu_vendeur | resolu_acheteur | resolu_partiel
+    reponse_vendeur     TEXT,
+    reponse_at          TIMESTAMPTZ,
+    date_limite_reponse TIMESTAMPTZ NOT NULL,
+    moderateur_id       BIGINT REFERENCES utilisateurs(id),
+    decision_motif      TEXT,
+    montant_rembourse   BIGINT CHECK (montant_rembourse >= 0),   -- FCFA
+    resolu_at           TIMESTAMPTZ,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_litiges_file ON litiges(statut, created_at);
+
+-- Photos du dossier (WebP, 5 par personne, 5 Mo maximum à l'envoi).
+CREATE TABLE pieces_litiges (
+    id                  BIGSERIAL PRIMARY KEY,
+    litige_id           BIGINT NOT NULL REFERENCES litiges(id) ON DELETE CASCADE,
+    auteur_id           BIGINT NOT NULL REFERENCES utilisateurs(id),
+    url                 TEXT NOT NULL,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE livraisons (
     id                  BIGSERIAL PRIMARY KEY,
     commande_id         BIGINT NOT NULL UNIQUE REFERENCES commandes(id) ON DELETE CASCADE,

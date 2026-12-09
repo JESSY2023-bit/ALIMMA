@@ -17,7 +17,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.accounts.models import Utilisateur
 from apps.catalogue.models import Annonce, Categorie
-from apps.commandes.etats import transitionner
+from apps.commandes.etats import TransitionInvalide, transitionner
 from apps.commandes.models import Commande, HistoriqueStatutCommande, Paiement, ParametreSite
 from apps.commandes.services_commandes import creer_commande
 from apps.notifications.models import Notification
@@ -203,7 +203,7 @@ def test_litige_gele_l_argent_jusqu_a_la_decision(acteurs):
     compte_vendeur(acteurs[0])
     commande = commande_payee(acteurs)
     amener_a_livree(commande)
-    transitionner(commande, Statut.LITIGE, commande.acheteur, "Article abîmé")
+    transitionner(commande, Statut.LITIGE, commande.acheteur, "Article abîmé", via_litige=True)
 
     sequestre.suivre_sequestre()
     commande.refresh_from_db()
@@ -216,7 +216,12 @@ def test_litige_gele_l_argent_jusqu_a_la_decision(acteurs):
         nom="Modo", telephone="+237670000903", password="mot-de-passe-solide",
         role="moderateur",
     )
-    transitionner(commande, Statut.TERMINEE, moderateur, "Litige tranché pour le vendeur")
+    # Hors de l'app litiges (ex. route « confirmer-reception »), refusé.
+    with pytest.raises(TransitionInvalide):
+        transitionner(commande, Statut.TERMINEE, moderateur)
+    transitionner(
+        commande, Statut.TERMINEE, moderateur, "Litige tranché pour le vendeur", via_litige=True
+    )
     assert lignes(commande, "liberation").exists()
 
 
@@ -225,13 +230,13 @@ def test_litige_tranche_pour_l_acheteur_rembourse(acteurs):
     """Litige gagné par l'acheteur (« remboursee ») → remboursement intégral."""
     commande = commande_payee(acteurs)
     amener_a_livree(commande)
-    transitionner(commande, Statut.LITIGE, commande.acheteur)
+    transitionner(commande, Statut.LITIGE, commande.acheteur, via_litige=True)
     moderateur = Utilisateur.objects.create_user(
         nom="Modo", telephone="+237670000904", password="mot-de-passe-solide",
         role="moderateur",
     )
 
-    transitionner(commande, Statut.REMBOURSEE, moderateur)
+    transitionner(commande, Statut.REMBOURSEE, moderateur, via_litige=True)
 
     assert lignes(commande, "remboursement").get().montant == PRIX
     assert not lignes(commande, "reversement").exists()

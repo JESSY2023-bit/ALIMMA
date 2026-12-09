@@ -77,8 +77,20 @@ def _role_transition(commande, acteur):
     return None
 
 
-def transitionner(commande, cible, acteur, motif=None):
-    """Applique une transition autorisée, journalisée et protégée par verrou SQL."""
+def transitionner(
+    commande, cible, acteur, motif=None, *, via_litige=False, notifier_parties=True
+):
+    """Applique une transition autorisée, journalisée et protégée par verrou SQL.
+
+    Entrer en litige ou en sortir n'est possible que par l'app ``litiges``
+    (``via_litige=True``) : ainsi chaque litige a son dossier, et l'argent
+    bloqué n'est jamais libéré ni rendu sans décision enregistrée. Sans cette
+    règle, « confirmer-reception » appelé par un modérateur aurait suffi à
+    libérer l'argent d'une commande en litige.
+
+    ``notifier_parties=False`` : l'appelant envoie lui-même un message plus
+    précis (ex. décision de litige), pour ne pas envoyer deux SMS.
+    """
     with transaction.atomic():
         commande = (
             Commande.objects.select_for_update()
@@ -91,6 +103,9 @@ def transitionner(commande, cible, acteur, motif=None):
         autorises = TRANSITIONS_AUTORISEES.get(commande.statut, {}).get(cible, set())
         role = _role_transition(commande, acteur)
         if role not in autorises:
+            raise TransitionInvalide()
+        touche_litige = Commande.Statut.LITIGE in (commande.statut, cible)
+        if touche_litige and not via_litige:
             raise TransitionInvalide()
 
         ancien_statut = commande.statut
@@ -131,7 +146,7 @@ def transitionner(commande, cible, acteur, motif=None):
         sequestre.reagir_transition(commande, cible)
 
         contexte = {"commande_id": commande.id, "statut": cible}
-        for utilisateur in (commande.acheteur, commande.vendeur):
+        for utilisateur in (commande.acheteur, commande.vendeur) if notifier_parties else ():
             if acteur is None or utilisateur.id != acteur.id:
                 notifier(utilisateur, "commande_statut", contexte, canaux=("sms", "email"))
     return commande

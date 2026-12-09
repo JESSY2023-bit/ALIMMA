@@ -97,6 +97,7 @@ backend/
 │   ├── catalogue/           # Catégories, annonces, images, recherche, carte
 │   ├── commandes/           # Panier (gelé), commandes, cycle d'états, livraison
 │   ├── paiements/           # Paiement Mobile Money : passerelles, webhooks
+│   ├── litiges/             # Litiges : ouverture, réponse, arbitrage
 │   ├── moderation/          # File de modération des annonces
 │   ├── administration/      # Gestion des utilisateurs, catégories, outils
 │   └── notifications/       # SMS / e-mails asynchrones (RQ)
@@ -190,6 +191,15 @@ Dans chaque app, on retrouve la même répartition :
   avec un code SMS.
 - Commandes : `verifier_sequestre` (contrôle de l'invariant, lecture seule) et
   `cloturer_mouvement` (clôture manuelle d'un envoi à l'issue incertaine).
+
+### litiges — contestation d'une livraison
+
+- `Litige` (un par commande) et `PieceLitige` (photos, 5 par personne).
+- Toute la logique est dans `services.py` : `ouvrir_litige`, `repondre`,
+  `trancher`. Voir le flux 5.5.
+- Routes : `commandes/{id}/litige` (acheteur), `litiges`, `litiges/{id}`,
+  `litiges/{id}/reponse` (vendeur), `moderation/litiges` et
+  `moderation/litiges/{id}/decision` (modération).
 
 ### moderation — validation des annonces
 
@@ -322,6 +332,37 @@ REMBOURSEMENT (15 000)                      LIBERATION (15 000)
 - Les commandes en paiement à la livraison ne passent pas par le séquestre :
   ALIMMA n'a rien encaissé.
 
+### 5.5 Litige : de la contestation à la décision
+
+```
+livree ──(acheteur, < 72 h)──▶ litige  [litige « ouvert », argent gelé]
+                                  │
+                   (vendeur répond une fois, < 48 h)  → « en_examen »
+                                  │
+                      modérateur : POST .../decision
+          ┌───────────────────────┼──────────────────────────┐
+       vendeur                 partiel                    acheteur
+  terminee, tout libéré   X rendu à l'acheteur,     remboursee, tout rendu
+                          puis terminee : le reste
+                          libéré pour le vendeur
+```
+
+- **Seule l'app `litiges` fait entrer une commande en litige ou l'en fait
+  sortir** (`transitionner(..., via_litige=True)`). Ainsi la route
+  `confirmer-reception` ne peut pas libérer l'argent d'une commande en litige.
+- La fenêtre d'ouverture est la même que la fin automatique
+  (`SEQUESTRE_DELAI_CONFIRMATION_HEURES`) ; les deux se font sous verrou de la
+  commande, donc jamais en même temps.
+- **Remboursement partiel** : `sequestre.rembourser_partiellement` crée le
+  remboursement **avant** la fin de commande ; la libération qui suit ne
+  prend que ce qui reste bloqué. Le montant doit être strictement inférieur
+  au montant payé (sinon, trancher pour l'acheteur).
+- Chaque décision est tracée dans `journal_moderation`
+  (`litige_tranche_vendeur|acheteur|partiel`) et notifiée aux deux parties.
+- Un modérateur qui est acheteur ou vendeur de la commande ne peut pas trancher.
+- Paiement à la livraison : rien n'est au séquestre ; trancher pour
+  l'acheteur change le statut sans remboursement, et « partiel » est refusé.
+
 ## 6. Sécurité
 
 Ce qui est en place, et ce qu'il ne faut pas casser :
@@ -336,7 +377,8 @@ Ce qui est en place, et ce qu'il ne faut pas casser :
 | Webhooks | Signature HMAC vérifiée en temps constant, état relu auprès de la passerelle, journal d'audit. |
 | Argent | Registre du séquestre en ajout seul (trigger SQL), un seul envoi par ligne, contraintes uniques contre les doubles reversements, invariant vérifiable en production. |
 | Compte de reversement | Code SMS obligatoire (point d'entrée `verifier_second_facteur`, prêt pour US-107), SMS d'alerte, délai de 24 h avant versement, numéro toujours masqué dans l'API. |
-| Rôles | Les comptes `moderateur` et `administrateur` ne peuvent pas acheter (ils arbitrent les litiges). |
+| Rôles | Les comptes `moderateur` et `administrateur` ne peuvent pas acheter (ils arbitrent les litiges) ; un modérateur ne tranche jamais un litige où il est partie. |
+| Litiges | Entrée et sortie du statut `litige` réservées à l'app `litiges` ; photos du dossier réencodées en WebP (métadonnées retirées) ; dossier invisible (404) pour les tiers. |
 | Secrets | Jamais dans le dépôt : uniquement `backend/.env` (ignoré par Git) ou les variables Render. |
 | Production | `DEBUG=False`, HTTPS forcé, HSTS, cookies sécurisés, passerelle simulée interdite, `DJANGO_SECRET_KEY` d'au moins 32 caractères (démarrage refusé sinon), admin Django sur un chemin configurable (`ADMIN_URL`). |
 | Réponses publiques | Volumes bornés : pagination du catalogue, carte plafonnée à 200 annonces. |
@@ -442,6 +484,7 @@ Ce qui est en place, et ce qu'il ne faut pas casser :
 
 | Date | Tâche | Résumé |
 |---|---|---|
+| 09/12/2026 | B4 — US-123, US-124 | App `litiges` : ouverture par l'acheteur sous 72 h avec photos, réponse unique du vendeur sous 48 h, arbitrage vendeur / acheteur / partiel branché sur le séquestre (remboursement partiel), journal de modération, statut `litige` réservé à l'app. |
 | 09/12/2026 | Sécurité OTP | Le code OTP n'est plus copié dans la table `notifications` (contexte secret Redis) ; migration qui efface les codes déjà stockés. |
 | 09/12/2026 | B2 — US-118, US-119 | Séquestre en ajout seul (blocage, libération, commission figée, reversement, remboursement), compte de reversement protégé par code SMS, fin automatique à 72 h, remboursement automatique des anomalies B1, `verifier_sequestre` et `cloturer_mouvement`. |
 | 09/12/2026 | Règle d'achat | Les comptes modérateur et administrateur ne peuvent plus passer de commande. |

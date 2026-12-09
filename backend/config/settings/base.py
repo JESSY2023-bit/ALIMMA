@@ -72,6 +72,7 @@ INSTALLED_APPS = [
     "apps.administration",
     "apps.notifications",
     "apps.paiements",
+    "apps.litiges",
 ]
 
 # CORS doit rester avant CommonMiddleware pour traiter les requêtes du client
@@ -340,6 +341,7 @@ SPECTACULAR_SETTINGS = {
         {"name": "Avis & Réputation"},
         {"name": "Social"},
         {"name": "Vendeur Pro"},
+        {"name": "Litiges"},
         {"name": "Modération"},
         {"name": "Administration"},
     ],
@@ -451,3 +453,11 @@ SEQUESTRE_MAX_ECHECS = int(os.environ.get("SEQUESTRE_MAX_ECHECS", "3"))
 REVERSEMENT_DELAI_CHANGEMENT_COMPTE_HEURES = int(
     os.environ.get("REVERSEMENT_DELAI_CHANGEMENT_COMPTE_HEURES", "24")
 )
+
+# --- Litiges (B4) ---
+# L'acheteur peut ouvrir un litige jusqu'à SEQUESTRE_DELAI_CONFIRMATION_HEURES
+# après la livraison (même délai que la fin automatique de la commande).
+# Le vendeur a ensuite ce délai pour répondre, une seule fois.
+LITIGE_DELAI_REPONSE_HEURES = int(os.environ.get("LITIGE_DELAI_REPONSE_HEURES", "48"))
+# Photos par personne et par litige (5 Mo chacune, comme les annonces).
+LITIGE_MAX_PIECES = int(os.environ.get("LITIGE_MAX_PIECES", "5"))

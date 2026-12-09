@@ -43,6 +43,39 @@ GABARITS = {
         "fr": "ALIMMA admin : {message}",
         "en": "ALIMMA admin: {message}",
     },
+    # --- Litiges (B4) ---
+    "litige_ouvert": {
+        "fr": "ALIMMA : l'acheteur a ouvert un litige sur la commande #{commande_id}. "
+        "Répondez sous 48 h dans l'application.",
+        "en": "ALIMMA: the buyer opened a dispute on order #{commande_id}. "
+        "Reply within 48 h in the app.",
+    },
+    "litige_a_examiner": {
+        "fr": "ALIMMA modération : nouveau litige à examiner (commande #{commande_id}).",
+        "en": "ALIMMA moderation: new dispute to review (order #{commande_id}).",
+    },
+    "litige_reponse": {
+        "fr": "ALIMMA : le vendeur a répondu à votre litige (commande #{commande_id}). "
+        "La modération va trancher.",
+        "en": "ALIMMA: the seller answered your dispute (order #{commande_id}). "
+        "Moderation will decide.",
+    },
+    "litige_tranche_vendeur": {
+        "fr": "ALIMMA : litige de la commande #{commande_id} tranché en faveur du vendeur.",
+        "en": "ALIMMA: dispute on order #{commande_id} decided in favour of the seller.",
+    },
+    "litige_tranche_acheteur": {
+        "fr": "ALIMMA : litige de la commande #{commande_id} tranché en faveur de "
+        "l'acheteur, remboursé de {montant} FCFA.",
+        "en": "ALIMMA: dispute on order #{commande_id} decided for the buyer, "
+        "refunded {montant} FCFA.",
+    },
+    "litige_tranche_partiel": {
+        "fr": "ALIMMA : litige de la commande #{commande_id} tranché : {montant} FCFA "
+        "remboursés à l'acheteur, le reste versé au vendeur.",
+        "en": "ALIMMA: dispute on order #{commande_id} decided: {montant} FCFA refunded "
+        "to the buyer, the rest paid to the seller.",
+    },
     "otp": {
         "fr": "ALIMMA : votre code de vérification est {code}. Valable {duree_minutes} min.",
         "en": "ALIMMA: your verification code is {code}. Valid for {duree_minutes} min.",

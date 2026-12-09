@@ -134,12 +134,16 @@ def bloquer(tentative, montant):
     )
 
 
-def rembourser_encaissement(blocage, motif):
-    """Crée le remboursement intégral d'un encaissement, s'il est encore dû.
+def rembourser_encaissement(blocage, motif, montant=None):
+    """Crée le remboursement d'un encaissement (intégral par défaut), s'il est dû.
+
+    ``montant`` permet un remboursement partiel (décision de litige). Un
+    encaissement n'a jamais qu'un seul remboursement actif à la fois.
 
     Retourne la ligne créée, ou None si rien n'est à faire (déjà remboursé,
     remboursement en cours, argent déjà libéré, trop d'échecs).
     """
+    montant = blocage.montant if montant is None else montant
     tentative = blocage.tentative_paiement
     lignes = MouvementSequestre.objects.filter(
         tentative_paiement=tentative, type=Type.REMBOURSEMENT
@@ -148,7 +152,9 @@ def rembourser_encaissement(blocage, motif):
         return None
     if lignes.filter(statut=Statut.ECHOUE).count() >= settings.SEQUESTRE_MAX_ECHECS:
         return None
-    if soldes(blocage.commande_id)["bloque_restant"] < blocage.montant:
+    if montant <= 0 or montant > blocage.montant:
+        raise ValueError("Montant de remboursement invalide.")
+    if soldes(blocage.commande_id)["bloque_restant"] < montant:
         # L'argent a déjà été libéré pour le vendeur : on ne peut pas le
         # rendre une seconde fois. Cas anormal, à examiner par un humain.
         logger.error(
@@ -159,7 +165,7 @@ def rembourser_encaissement(blocage, motif):
     mouvement = MouvementSequestre.objects.create(
         commande_id=blocage.commande_id,
         type=Type.REMBOURSEMENT,
-        montant=blocage.montant,
+        montant=montant,
         statut=Statut.EN_ATTENTE,
         reference=_reference("RMB", blocage.commande_id),
         passerelle=blocage.passerelle,
@@ -178,6 +184,24 @@ def rembourser_commande(commande, motif):
         commande_id=commande.id, type=Type.BLOCAGE
     ).select_related("tentative_paiement")
     return [m for m in (rembourser_encaissement(b, motif) for b in blocages) if m]
+
+
+def rembourser_partiellement(commande, montant, motif):
+    """Rend une partie de l'argent bloqué (décision partielle d'un litige).
+
+    Le remboursement porte sur l'encaissement principal de la commande. Le
+    reste sera libéré pour le vendeur quand la commande passera « terminee ».
+    """
+    restant = soldes(commande.id)["bloque_restant"]
+    if montant <= 0 or montant >= restant:
+        raise ValueError("Le remboursement partiel doit être inférieur au montant payé.")
+    blocage = (
+        MouvementSequestre.objects.filter(commande_id=commande.id, type=Type.BLOCAGE)
+        .select_related("tentative_paiement")
+        .order_by("-montant", "id")
+        .first()
+    )
+    return rembourser_encaissement(blocage, motif, montant)
 
 
 def liberer(commande):
@@ -566,8 +590,21 @@ def suivre_sequestre():
         .select_related("tentative_paiement")
     )
     for blocage in blocages.iterator():
+        # Même montant que l'essai précédent : un remboursement partiel
+        # (décision de litige) reste partiel.
+        dernier_echec = (
+            MouvementSequestre.objects.filter(
+                tentative_paiement_id=blocage.tentative_paiement_id,
+                type=Type.REMBOURSEMENT,
+                statut=Statut.ECHOUE,
+            )
+            .order_by("-id")
+            .first()
+        )
         with transaction.atomic():
             Commande.objects.select_for_update().get(pk=blocage.commande_id)
-            if rembourser_encaissement(blocage, "Nouvel essai de remboursement."):
+            if rembourser_encaissement(
+                blocage, "Nouvel essai de remboursement.", dernier_echec.montant
+            ):
                 bilan["remboursements"] += 1
     return bilan

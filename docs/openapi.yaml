@@ -23,6 +23,7 @@ tags:
   - name: Avis & Réputation
   - name: Social
   - name: Vendeur Pro
+  - name: Litiges
   - name: Modération
   - name: Administration
 
@@ -471,6 +472,65 @@ components:
         numero_masque: { type: string, nullable: true }
         created_at: { type: string, format: date-time }
         traite_at: { type: string, format: date-time, nullable: true }
+
+    Litige:
+      type: object
+      properties:
+        id: { type: integer }
+        commande_id: { type: integer }
+        motif: { type: string, enum: [non_recu, non_conforme, endommage, autre] }
+        description: { type: string }
+        statut: { type: string, enum: [ouvert, en_examen, resolu_vendeur, resolu_acheteur, resolu_partiel] }
+        reponse_vendeur: { type: string, nullable: true }
+        reponse_at: { type: string, format: date-time, nullable: true }
+        date_limite_reponse: { type: string, format: date-time }
+        decision_motif: { type: string, nullable: true }
+        montant_rembourse: { type: integer, nullable: true, description: FCFA rendus à l'acheteur. }
+        resolu_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        pieces:
+          type: array
+          items: { $ref: '#/components/schemas/PieceLitige' }
+
+    PieceLitige:
+      type: object
+      properties:
+        url: { type: string }
+        auteur: { type: string, enum: [acheteur, vendeur], description: Rôle de l'auteur, jamais son identité. }
+        created_at: { type: string, format: date-time }
+
+    LitigeOuvertureRequest:
+      type: object
+      required: [motif, description]
+      properties:
+        motif: { type: string, enum: [non_recu, non_conforme, endommage, autre] }
+        description: { type: string, minLength: 10, maxLength: 2000 }
+        photos:
+          type: array
+          maxItems: 5
+          items: { type: string, format: binary }
+          description: JPEG, PNG ou WebP, 5 Mo maximum chacune (multipart).
+
+    LitigeReponseRequest:
+      type: object
+      required: [texte]
+      properties:
+        texte: { type: string, minLength: 5, maxLength: 2000 }
+        photos:
+          type: array
+          maxItems: 5
+          items: { type: string, format: binary }
+
+    LitigeDecisionRequest:
+      type: object
+      required: [issue, motif]
+      properties:
+        issue: { type: string, enum: [vendeur, acheteur, partiel] }
+        montant_rembourse:
+          type: integer
+          minimum: 1
+          description: Obligatoire pour « partiel » (strictement inférieur au montant payé), interdit sinon.
+        motif: { type: string, minLength: 5, maxLength: 1000 }
 
     HistoriqueStatutCommande:
       type: object
@@ -1720,6 +1780,144 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Annonce' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /v1/commandes/{id}/litige:
+    post:
+      tags: [Litiges]
+      operationId: commandes_litige_create
+      summary: Ouvrir un litige sur une commande livrée
+      description: >
+        Acheteur seulement, commande « livree », au plus tard 72 h après la
+        livraison. La commande passe « litige » et l'argent reste bloqué.
+        409 DISPUTE_EXISTS (déjà un litige) ou DISPUTE_NOT_ALLOWED (statut, délai).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/LitigeOuvertureRequest' }
+          application/json:
+            schema: { $ref: '#/components/schemas/LitigeOuvertureRequest' }
+      responses:
+        '201':
+          description: Litige ouvert
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Litige' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /v1/litiges:
+    get:
+      tags: [Litiges]
+      operationId: litiges_list
+      summary: Lister mes litiges (acheteur ou vendeur)
+      responses:
+        '200':
+          description: Du plus récent au plus ancien
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Litige' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/litiges/{id}:
+    get:
+      tags: [Litiges]
+      operationId: litiges_retrieve
+      summary: Consulter un litige
+      description: Visible des deux parties et de la modération ; 404 pour les autres.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Dossier du litige
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Litige' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/litiges/{id}/reponse:
+    post:
+      tags: [Litiges]
+      operationId: litiges_reponse_create
+      summary: Répondre à un litige (vendeur, une seule fois, sous 48 h)
+      description: 409 DISPUTE_RESPONSE_CLOSED si déjà répondu ou délai dépassé.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/LitigeReponseRequest' }
+          application/json:
+            schema: { $ref: '#/components/schemas/LitigeReponseRequest' }
+      responses:
+        '200':
+          description: Réponse enregistrée, litige « en_examen »
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Litige' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /v1/moderation/litiges:
+    get:
+      tags: [Modération]
+      operationId: moderation_litiges_list
+      summary: File des litiges à arbitrer
+      parameters:
+        - { name: statut, in: query, schema: { type: string, enum: [ouverts, resolus], default: ouverts } }
+      responses:
+        '200':
+          description: Du plus ancien au plus récent
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Litige' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /v1/moderation/litiges/{id}/decision:
+    post:
+      tags: [Modération]
+      operationId: moderation_litiges_decision_create
+      summary: Trancher un litige
+      description: >
+        vendeur → commande terminée, argent libéré ; acheteur → commande
+        remboursée en totalité ; partiel → montant_rembourse rendu à
+        l'acheteur, le reste libéré pour le vendeur. Tracé dans le journal
+        de modération. Un modérateur partie à la commande ne peut pas trancher.
+        409 DISPUTE_CLOSED si déjà tranché.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LitigeDecisionRequest' }
+      responses:
+        '200':
+          description: Décision appliquée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Litige' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
