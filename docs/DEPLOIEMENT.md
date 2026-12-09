@@ -534,6 +534,7 @@ curl -X POST http://localhost:8000/v1/dev/paiements/<reference>/simuler \
    NOTCHPAY_PRIVATE_KEY=...
    NOTCHPAY_WEBHOOK_SECRET=hsk_test_...
    THROTTLE_PAIEMENT_RATE=10/hour
+   THROTTLE_SIGNALEMENT_RATE=10/day
    ```
 
 4. Testez avec les numéros de la sandbox : `+237670000000` (MTN, succès),

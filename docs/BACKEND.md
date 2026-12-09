@@ -98,7 +98,8 @@ backend/
 │   ├── commandes/           # Panier (gelé), commandes, cycle d'états, livraison
 │   ├── paiements/           # Paiement Mobile Money : passerelles, webhooks
 │   ├── litiges/             # Litiges : ouverture, réponse, arbitrage
-│   ├── moderation/          # File de modération des annonces
+│   ├── avis/                # Avis des acheteurs, note moyenne des vendeurs
+│   ├── moderation/          # Modération des annonces, signalements
 │   ├── administration/      # Gestion des utilisateurs, catégories, outils
 │   └── notifications/       # SMS / e-mails asynchrones (RQ)
 ├── requirements/            # base.txt, dev.txt, prod.txt
@@ -201,11 +202,27 @@ Dans chaque app, on retrouve la même répartition :
   `litiges/{id}/reponse` (vendeur), `moderation/litiges` et
   `moderation/litiges/{id}/decision` (modération).
 
-### moderation — validation des annonces
+### avis — réputation des vendeurs
+
+- `Avis` : note 1-5 et commentaire (500 caractères), un par commande, laissé
+  par l'acheteur seulement quand la commande est `terminee`.
+- `services.recalculer_note` met à jour `utilisateurs.note_moyenne` et
+  `nb_avis` (avis non masqués) sous verrou du compte vendeur.
+- Routes : `POST avis`, `GET utilisateurs/{id}/avis` (public, paginé). Le nom
+  de l'auteur est réduit au prénom + initiale.
+
+### moderation — validation des annonces et signalements
 
 - File `moderation/annonces` et décision `moderation/annonces/{id}/decision`
   (valider / rejeter avec motif), tracées dans le journal de modération. Le
   vendeur est notifié.
+- `Signalement` (annonce, compte ou avis) : `POST signalements` (quota
+  `signalement`, un seul ouvert par personne et par cible). Règles dans
+  `signalements.py`.
+- Décision `moderation/signalements/{id}/traiter` : `masquer` (annonce →
+  `rejetee`, avis → masqué et note recalculée), `suspendre` (compte bloqué et
+  sessions coupées ; jamais un compte de gestion), `classer`. La décision
+  clôt tous les signalements ouverts sur la même cible.
 
 ### administration — outils administrateur
 
@@ -373,7 +390,7 @@ Ce qui est en place, et ce qu'il ne faut pas casser :
 | Données d'autrui | Une ressource non visible renvoie **404** (et non 403), pour ne pas révéler son existence. |
 | Concurrence | Tout changement d'un état partagé (stock, statut, paiement) se fait dans `transaction.atomic()` avec `select_for_update()`. |
 | Mots de passe | bcrypt ; OTP hachés dans Redis et jamais écrits en base (contexte secret des notifications) ; refresh tokens blacklistés à la déconnexion et à la réinitialisation. |
-| Abus | Quotas DRF par IP réelle (`NUM_PROXIES`) ou par compte : inscription, login, OTP, publication, paiement. |
+| Abus | Quotas DRF par IP réelle (`NUM_PROXIES`) ou par compte : inscription, login, OTP, publication, paiement, signalement. |
 | Webhooks | Signature HMAC vérifiée en temps constant, état relu auprès de la passerelle, journal d'audit. |
 | Argent | Registre du séquestre en ajout seul (trigger SQL), un seul envoi par ligne, contraintes uniques contre les doubles reversements, invariant vérifiable en production. |
 | Compte de reversement | Code SMS obligatoire (point d'entrée `verifier_second_facteur`, prêt pour US-107), SMS d'alerte, délai de 24 h avant versement, numéro toujours masqué dans l'API. |
@@ -484,6 +501,7 @@ Ce qui est en place, et ce qu'il ne faut pas casser :
 
 | Date | Tâche | Résumé |
 |---|---|---|
+| 10/12/2026 | B5 — US-040, US-053 | App `avis` (note après commande terminée, moyenne recalculée sous verrou, liste publique paginée) ; signalements d'annonces, de comptes et d'avis avec quota, file de modération et décisions masquer / suspendre / classer tracées. |
 | 09/12/2026 | B4 — US-123, US-124 | App `litiges` : ouverture par l'acheteur sous 72 h avec photos, réponse unique du vendeur sous 48 h, arbitrage vendeur / acheteur / partiel branché sur le séquestre (remboursement partiel), journal de modération, statut `litige` réservé à l'app. |
 | 09/12/2026 | Sécurité OTP | Le code OTP n'est plus copié dans la table `notifications` (contexte secret Redis) ; migration qui efface les codes déjà stockés. |
 | 09/12/2026 | B2 — US-118, US-119 | Séquestre en ajout seul (blocage, libération, commission figée, reversement, remboursement), compte de reversement protégé par code SMS, fin automatique à 72 h, remboursement automatique des anomalies B1, `verifier_sequestre` et `cloturer_mouvement`. |

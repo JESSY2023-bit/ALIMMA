@@ -47,7 +47,7 @@ CREATE TYPE statut_livraison AS ENUM ('preparee', 'en_transit', 'livree', 'echec
 
 CREATE TYPE statut_commentaire AS ENUM ('visible', 'masque', 'supprime');
 
-CREATE TYPE type_signalement AS ENUM ('annonce', 'utilisateur', 'commentaire');
+CREATE TYPE type_signalement AS ENUM ('annonce', 'utilisateur', 'commentaire', 'avis');
 
 CREATE TYPE statut_signalement AS ENUM ('ouvert', 'en_cours', 'traite', 'rejete');
 
@@ -459,11 +459,15 @@ CREATE TABLE avis (
     auteur_id       BIGINT NOT NULL REFERENCES utilisateurs(id),
     vendeur_id      BIGINT NOT NULL REFERENCES utilisateurs(id),
     note            SMALLINT NOT NULL CHECK (note BETWEEN 1 AND 5),
-    commentaire     TEXT,
+    commentaire     VARCHAR(500),
+    masque          BOOLEAN NOT NULL DEFAULT FALSE,   -- masqué par la modération (B5)
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (commande_id, auteur_id)
 );
-CREATE INDEX idx_avis_vendeur ON avis(vendeur_id);
+-- Avis possible seulement sur une commande « terminee », par son acheteur.
+-- utilisateurs.note_moyenne / nb_avis sont recalculés (avis non masqués) à
+-- chaque avis ou masquage, sous verrou du compte vendeur.
+CREATE INDEX idx_avis_vendeur ON avis(vendeur_id, created_at DESC);
 
 CREATE TABLE follows (
     follower_id     BIGINT NOT NULL REFERENCES utilisateurs(id) ON DELETE CASCADE,
@@ -605,6 +609,9 @@ CREATE TABLE signalements (
     traite_at       TIMESTAMPTZ
 );
 CREATE INDEX idx_signalements_statut ON signalements(statut);
+-- Un seul signalement ouvert par personne et par cible (B5).
+CREATE UNIQUE INDEX signalement_ouvert_unique ON signalements(signale_par_id, type, cible_id)
+    WHERE statut IN ('ouvert', 'en_cours');
 
 CREATE TABLE journal_moderation (
     id              BIGSERIAL PRIMARY KEY,

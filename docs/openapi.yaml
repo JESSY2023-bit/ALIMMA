@@ -552,12 +552,54 @@ components:
       type: object
       properties:
         id: { type: integer }
-        commande_id: { type: integer }
-        auteur_id: { type: integer }
         vendeur_id: { type: integer }
         note: { type: integer, minimum: 1, maximum: 5 }
         commentaire: { type: string, nullable: true }
+        auteur_nom: { type: string, example: Jean M., description: Prénom et initiale seulement. }
         created_at: { type: string, format: date-time }
+
+    AvisRequest:
+      type: object
+      required: [commande_id, note]
+      properties:
+        commande_id: { type: integer }
+        note: { type: integer, minimum: 1, maximum: 5 }
+        commentaire: { type: string, maxLength: 500, nullable: true }
+
+    Signalement:
+      type: object
+      properties:
+        id: { type: integer }
+        type: { type: string, enum: [annonce, utilisateur, avis] }
+        cible_id: { type: integer }
+        motif: { type: string }
+        description: { type: string, nullable: true }
+        statut: { type: string, enum: [ouvert, en_cours, traite, rejete] }
+        created_at: { type: string, format: date-time }
+        traite_at: { type: string, format: date-time, nullable: true }
+
+    SignalementRequest:
+      type: object
+      required: [type, cible_id, motif]
+      properties:
+        type: { type: string, enum: [annonce, utilisateur, avis] }
+        cible_id: { type: integer }
+        motif: { type: string, minLength: 3, maxLength: 150 }
+        description: { type: string, maxLength: 2000, nullable: true }
+
+    TraitementSignalementRequest:
+      type: object
+      required: [action, motif]
+      properties:
+        action:
+          type: string
+          enum: [masquer, suspendre, classer]
+          description: >
+            masquer : annonce retirée (statut rejetee) ou avis masqué ;
+            suspendre : compte visé (vendeur de l'annonce, auteur de l'avis)
+            suspendu, jamais un compte modérateur ou administrateur ;
+            classer : sans suite.
+        motif: { type: string, minLength: 3, maxLength: 1000 }
 
     UtilisateurAdministration:
       type: object
@@ -1493,39 +1535,53 @@ paths:
   /v1/avis:
     post:
       tags: [Avis & Réputation]
-      summary: Laisser un avis sur un vendeur après une commande livrée
+      operationId: avis_create
+      summary: Laisser un avis sur le vendeur après une commande terminée
+      description: >
+        Acheteur de la commande seulement, commande « terminee », un avis par
+        commande. 409 REVIEW_NOT_ALLOWED (commande pas terminée) ou
+        REVIEW_EXISTS (déjà noté).
       requestBody:
+        required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [commande_id, note]
-              properties:
-                commande_id: { type: integer }
-                note: { type: integer, minimum: 1, maximum: 5 }
-                commentaire: { type: string }
+            schema: { $ref: '#/components/schemas/AvisRequest' }
       responses:
         '201':
-          description: Avis enregistré
+          description: Avis enregistré, note du vendeur recalculée
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Avis' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
   /v1/utilisateurs/{id}/avis:
     get:
       tags: [Avis & Réputation]
+      operationId: utilisateurs_avis_list
       summary: Lister les avis reçus par un vendeur
+      description: Avis non masqués, du plus récent au plus ancien.
       security: []
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
       responses:
         '200':
-          description: Liste d'avis
+          description: Page d'avis
           content:
             application/json:
               schema:
-                type: array
-                items: { $ref: '#/components/schemas/Avis' }
+                type: object
+                properties:
+                  count: { type: integer }
+                  next: { type: string, nullable: true }
+                  previous: { type: string, nullable: true }
+                  results:
+                    type: array
+                    items: { $ref: '#/components/schemas/Avis' }
 
   # ------------------------------------------------------------------ SOCIAL
   /v1/follows/{vendeur_id}:
@@ -1924,36 +1980,78 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+  /v1/signalements:
+    post:
+      tags: [Modération]
+      operationId: signalements_create
+      summary: Signaler une annonce, un compte ou un avis
+      description: >
+        Un signalement ouvert au plus par personne et par cible (409
+        REPORT_EXISTS). Quota THROTTLE_SIGNALEMENT_RATE (10 par jour par défaut).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignalementRequest' }
+      responses:
+        '201':
+          description: Signalement enregistré
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Signalement' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
   /v1/moderation/signalements:
     get:
       tags: [Modération]
-      summary: Lister les signalements (annonces, utilisateurs, commentaires)
+      operationId: moderation_signalements_list
+      summary: Lister les signalements
+      description: Du plus ancien au plus récent.
       parameters:
-        - name: statut
-          in: query
-          schema: { type: string }
-        - name: type
-          in: query
-          schema: { type: string, enum: [annonce, utilisateur, commentaire] }
+        - { name: statut, in: query, schema: { type: string, enum: [ouverts, traites], default: ouverts } }
+        - { name: type, in: query, schema: { type: string, enum: [annonce, utilisateur, avis] } }
       responses:
-        '200': { description: Liste des signalements }
+        '200':
+          description: File des signalements
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Signalement' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
   /v1/moderation/signalements/{id}/traiter:
     post:
       tags: [Modération]
+      operationId: moderation_signalements_traiter_create
       summary: Traiter un signalement
+      description: >
+        La décision clôt tous les signalements ouverts sur la même cible et
+        est tracée dans le journal de modération. 409 REPORT_CLOSED si déjà
+        traité ; 409 CONFLICT pour masquer une annonce qui a une commande.
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer } }
       requestBody:
+        required: true
         content:
           application/json:
-            schema:
-              type: object
-              properties:
-                statut: { type: string, enum: [traite, rejete] }
-                action: { type: string, description: "ex: suspension_utilisateur, suppression_annonce" }
+            schema: { $ref: '#/components/schemas/TraitementSignalementRequest' }
       responses:
-        '200': { description: Signalement traité }
+        '200':
+          description: Signalement traité
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Signalement' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
   /v1/moderation/commentaires/{id}:
     delete:

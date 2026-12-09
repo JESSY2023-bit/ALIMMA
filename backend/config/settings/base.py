@@ -73,6 +73,7 @@ INSTALLED_APPS = [
     "apps.notifications",
     "apps.paiements",
     "apps.litiges",
+    "apps.avis",
 ]
 
 # CORS doit rester avant CommonMiddleware pour traiter les requêtes du client
@@ -246,6 +247,8 @@ REST_FRAMEWORK = {
         # Chaque demande de paiement déclenche une invite USSD sur le
         # téléphone de l'acheteur : on limite les relances abusives.
         "paiement": os.environ.get("THROTTLE_PAIEMENT_RATE", "10/hour"),
+        # Signalements : assez pour un usage honnête, pas pour inonder la file.
+        "signalement": os.environ.get("THROTTLE_SIGNALEMENT_RATE", "10/day"),
     },
     # DRF interprète X-Forwarded-For selon cette même topologie de proxy.
     "NUM_PROXIES": int(os.environ.get("NUM_PROXIES", "0")),
