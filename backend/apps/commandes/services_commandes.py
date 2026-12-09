@@ -4,6 +4,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import APIException, NotFound, ValidationError
@@ -143,3 +144,40 @@ def creer_commande(*, acheteur, donnees):
         annonce.save(update_fields=["quantite_disponible", "statut", "updated_at"])
 
     return commande, message
+
+
+class RemiseBloquee(APIException):
+    """Trop de codes faux : la remise est bloquée un moment (anti-devinette)."""
+
+    status_code = 409
+    default_code = "HANDOVER_LOCKED"
+    default_detail = "Trop de codes incorrects. Réessayez dans une heure."
+
+
+REMISE_ESSAIS_MAX = 5
+REMISE_BLOCAGE_SECONDES = 60 * 60
+
+
+def remettre(*, commande, acteur, code):
+    """Le vendeur (ou le livreur) déclare la remise avec le code de l'acheteur.
+
+    Le code n'a que 10 000 valeurs : après 5 codes faux, la remise de cette
+    commande est bloquée une heure. Le bon code fait passer la commande
+    « livree » (fenêtre de 72 h pour confirmer ou ouvrir un litige).
+    """
+    from .etats import TransitionInvalide, _role_transition, transitionner
+
+    if _role_transition(commande, acteur) not in {"vendeur", "livreur"}:
+        raise TransitionInvalide()
+    if commande.statut not in (Commande.Statut.ACCEPTEE, Commande.Statut.EXPEDIEE):
+        raise TransitionInvalide()
+    cle = f"commande:remise:essais:{commande.id}"
+    essais = cache.get(cle, 0)
+    if essais >= REMISE_ESSAIS_MAX:
+        raise RemiseBloquee()
+    attendu = commande.code_remise or ""
+    if not attendu or not secrets.compare_digest(attendu, code):
+        cache.set(cle, essais + 1, timeout=REMISE_BLOCAGE_SECONDES)
+        raise ValidationError({"code_remise": ["Code de remise incorrect."]})
+    cache.delete(cle)
+    return transitionner(commande, Commande.Statut.LIVREE, acteur, "Remise avec code confirmée.")

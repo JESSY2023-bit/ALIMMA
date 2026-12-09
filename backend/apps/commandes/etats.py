@@ -1,4 +1,6 @@
 """Machine d'états transactionnelle des commandes d'achat direct."""
+import secrets
+
 from django.db import transaction
 from rest_framework.exceptions import APIException
 
@@ -110,7 +112,16 @@ def transitionner(
 
         ancien_statut = commande.statut
         commande.statut = cible
-        commande.save(update_fields=["statut", "updated_at"])
+        champs = ["statut", "updated_at"]
+        if cible == Commande.Statut.ACCEPTEE:
+            # Le code de remise naît avec l'acceptation : la remise peut
+            # avoir lieu dès maintenant (main propre).
+            commande.code_remise = f"{secrets.randbelow(10_000):04d}"
+            champs.append("code_remise")
+        elif cible == Commande.Statut.LIVREE:
+            commande.code_remise = None
+            champs.append("code_remise")
+        commande.save(update_fields=champs)
         HistoriqueStatutCommande.objects.create(
             commande=commande,
             ancien_statut=ancien_statut,

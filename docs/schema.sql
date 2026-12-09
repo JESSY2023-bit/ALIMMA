@@ -244,6 +244,9 @@ CREATE TABLE commandes (
     longitude           DECIMAL(9,6),
     telephone_contact   VARCHAR(20) NOT NULL,
     code_parrainage_utilise VARCHAR(12),
+    -- Code de remise à 4 chiffres : créé à l'acceptation, montré à l'acheteur
+    -- seul, demandé au vendeur pour passer « livree », effacé ensuite.
+    code_remise         VARCHAR(4),
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT commandes_reduction_plafonnee

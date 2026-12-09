@@ -16,6 +16,7 @@ from .serializers import (
     CommandeCreationSerializer,
     CommandeSerializer,
     MotifCommandeSerializer,
+    RemiseCommandeSerializer,
     PanierArticleEcritureSerializer,
     PanierQuantiteSerializer,
     PanierSerializer,
@@ -23,7 +24,7 @@ from .serializers import (
 from .etats import transitionner
 from .models import Commande, HistoriqueStatutCommande
 from .permissions import PeutAcheter
-from .services_commandes import creer_commande
+from .services_commandes import creer_commande, remettre
 from .services import construire_panier, enregistrer_contenu, lire_contenu
 
 
@@ -192,7 +193,11 @@ class CommandesView(APIView):
             commandes = commandes.filter(Q(acheteur=request.user) | Q(vendeur=request.user))
         if statut:
             commandes = commandes.filter(statut=statut)
-        return Response(CommandeSerializer(commandes, many=True).data)
+        return Response(
+            CommandeSerializer(
+                commandes, many=True, context={"utilisateur": request.user}
+            ).data
+        )
 
     @extend_schema(
         tags=["Panier & Commandes"],
@@ -215,7 +220,9 @@ class CommandesView(APIView):
             acheteur=request.user,
             donnees=serializer.validated_data,
         )
-        donnees_reponse = CommandeSerializer(commande).data
+        donnees_reponse = CommandeSerializer(
+            commande, context={"utilisateur": request.user}
+        ).data
         if message:
             donnees_reponse["message"] = message
         return Response(donnees_reponse, status=status.HTTP_201_CREATED)
@@ -254,7 +261,11 @@ class CommandeDetailView(APIView):
     )
     def get(self, request, id):
         """Retourne la commande si l'acteur peut légitimement en suivre l'état."""
-        return Response(CommandeSerializer(commande_visible_pour(request.user, id)).data)
+        return Response(
+            CommandeSerializer(
+                commande_visible_pour(request.user, id), context={"utilisateur": request.user}
+            ).data
+        )
 
 
 class CommandeActionView(APIView):
@@ -292,4 +303,39 @@ class CommandeActionView(APIView):
         commande = transitionner(commande, self.actions[action], request.user, motif)
         # La transition recharge l'objet verrouillé ; ce nouveau chargement
         # préserve le format complet, notamment l'historique fraîchement créé.
-        return Response(CommandeSerializer(commande_visible_pour(request.user, commande.id)).data)
+        return Response(
+            CommandeSerializer(
+                commande_visible_pour(request.user, commande.id),
+                context={"utilisateur": request.user},
+            ).data
+        )
+
+
+class RemiseCommandeView(APIView):
+    """Le vendeur (ou le livreur) déclare la remise avec le code de l'acheteur."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=["Panier & Commandes"],
+        request=RemiseCommandeSerializer,
+        responses={200: CommandeSerializer, 401: ErreurSerializer, 404: ErreurSerializer,
+                   409: ErreurSerializer, 422: ErreurSerializer},
+        operation_id="commandes_remettre_create",
+        summary="Déclarer la remise de l'article avec le code de l'acheteur",
+    )
+    def post(self, request, id):
+        """Vérifie le code puis fait passer la commande « livree »."""
+        commande = commande_visible_pour(request.user, id)
+        serializer = RemiseCommandeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        remettre(
+            commande=commande,
+            acteur=request.user,
+            code=serializer.validated_data["code_remise"],
+        )
+        return Response(
+            CommandeSerializer(
+                commande_visible_pour(request.user, id), context={"utilisateur": request.user}
+            ).data
+        )

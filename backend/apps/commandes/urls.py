@@ -8,6 +8,7 @@ from .views import (
     PanierArticleDetailView,
     PanierArticlesView,
     PanierView,
+    RemiseCommandeView,
 )
 
 urlpatterns = [
@@ -37,6 +38,11 @@ urlpatterns = [
         CommandeActionView.as_view(),
         {"action": "expedier"},
         name="commande-expedier",
+    ),
+    path(
+        "commandes/<int:id>/remettre",
+        RemiseCommandeView.as_view(),
+        name="commande-remettre",
     ),
     path(
         "commandes/<int:id>/confirmer-reception",

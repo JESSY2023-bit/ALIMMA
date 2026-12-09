@@ -133,6 +133,10 @@ class Commande(models.Model):
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     telephone_contact = models.CharField(max_length=20)
     code_parrainage_utilise = models.CharField(max_length=12, null=True, blank=True)
+    # Code de remise à 4 chiffres, créé quand le vendeur accepte. Seul
+    # l'acheteur le voit ; il le donne au vendeur (ou au livreur) au moment
+    # de recevoir l'article. Effacé une fois l'article remis.
+    code_remise = models.CharField(max_length=4, null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now, db_default=Now())
     updated_at = models.DateTimeField(auto_now=True, db_default=Now())
 

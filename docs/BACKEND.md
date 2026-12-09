@@ -309,6 +309,12 @@ attente_paiement ──(paiement confirmé)──▶ attente_vendeur ──(vend
 
 La table exacte (qui a le droit de faire quoi) est dans `etats.py`.
 
+**Remise avec code** : à l'acceptation, un code à 4 chiffres est créé
+(`commandes.code_remise`). Seul l'acheteur le voit dans l'API. À la remise de
+l'article, il le donne au vendeur, qui appelle `POST commandes/{id}/remettre` ;
+le bon code fait passer la commande `livree`. Après 5 codes faux, la remise est
+bloquée une heure (le code n'a que 10 000 valeurs).
+
 ### 5.4 Séquestre : de l'argent de l'acheteur au vendeur
 
 ```
@@ -502,6 +508,7 @@ Ce qui est en place, et ce qu'il ne faut pas casser :
 
 | Date | Tâche | Résumé |
 |---|---|---|
+| 10/12/2026 | Complément A4 | Remise avec code à 4 chiffres (`POST commandes/{id}/remettre`) : prévue par A4 mais absente, elle manquait au parcours (aucune route ne menait à `livree`). |
 | 10/12/2026 | B8 — US-109 | Images réduites à 1600 px (profils 800 px), vignettes 400 px exposées dans `vignettes` des annonces, WebP qualité 80, orientation corrigée, toutes les métadonnées retirées (dont le GPS), limite de 40 mégapixels. |
 | 10/12/2026 | B5 — US-040, US-053 | App `avis` (note après commande terminée, moyenne recalculée sous verrou, liste publique paginée) ; signalements d'annonces, de comptes et d'avis avec quota, file de modération et décisions masquer / suspendre / classer tracées. |
 | 09/12/2026 | B4 — US-123, US-124 | App `litiges` : ouverture par l'acheteur sous 72 h avec photos, réponse unique du vendeur sous 48 h, arbitrage vendeur / acheteur / partiel branché sur le séquestre (remboursement partiel), journal de modération, statut `litige` réservé à l'app. |
