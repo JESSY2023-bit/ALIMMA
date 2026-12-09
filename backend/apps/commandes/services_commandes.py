@@ -12,7 +12,7 @@ from apps.catalogue.models import Annonce
 from config.money import fcfa
 
 from .models import CodePromo, Commande, Livraison, Paiement
-from .services import frais_livraison
+from .services import commission_alimma, frais_livraison
 
 
 class ConflitCommande(APIException):
@@ -90,6 +90,7 @@ def creer_commande(*, acheteur, donnees):
             donnees.get("code_promo"), annonce.vendeur, montant_produit
         )
         frais = fcfa(frais_livraison())
+        montant_total = montant_produit - montant_reduction + frais
         commande = Commande.objects.create(
             acheteur=acheteur,
             annonce=annonce,
@@ -98,7 +99,10 @@ def creer_commande(*, acheteur, donnees):
             montant_produit=montant_produit,
             montant_reduction=montant_reduction,
             frais_livraison=frais,
-            montant_total=montant_produit - montant_reduction + frais,
+            montant_total=montant_total,
+            commission_alimma=commission_alimma(
+                montant_produit - montant_reduction, montant_total
+            ),
             code_promo=code_promo,
             mode_paiement=donnees["mode_paiement"],
             statut=(

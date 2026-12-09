@@ -13,7 +13,16 @@ class ErreurPasserelle(Exception):
 
     Le message est destiné aux logs techniques : il ne doit jamais contenir de
     clé d'API. Les vues le traduisent en message neutre pour l'utilisateur.
+
+    ``incertaine`` vaut True quand on ne sait pas si la passerelle a exécuté
+    la demande (coupure réseau, délai dépassé, erreur 5xx). Pour un envoi
+    d'argent, on ne réessaie alors JAMAIS automatiquement : un humain vérifie
+    d'abord chez la passerelle, sinon le vendeur pourrait être payé deux fois.
     """
+
+    def __init__(self, message, *, incertaine=False):
+        super().__init__(message)
+        self.incertaine = incertaine
 
 
 @dataclass(frozen=True)
@@ -33,10 +42,28 @@ class ResultatPaiement:
 
 @dataclass(frozen=True)
 class EvenementRecu:
-    """Contenu utile d'un webhook : quelle tentative, quel type d'événement."""
+    """Contenu utile d'un webhook : quelle opération, quel type d'événement.
+
+    ``reference`` est notre référence quand la passerelle la renvoie ;
+    ``identifiant`` est l'identifiant de la passerelle (ex. « trf_… »), utile
+    pour les reversements et remboursements.
+    """
 
     reference: str | None
     evenement: str
+    identifiant: str | None = None
+
+
+@dataclass(frozen=True)
+class ResultatOperation:
+    """État d'une opération sortante (reversement ou remboursement).
+
+    ``statut`` vaut toujours une valeur de ``MouvementSequestre.Statut`` :
+    « en_attente », « effectue » ou « echoue ».
+    """
+
+    statut: str
+    reference_externe: str | None = None
 
 
 class PasserellePaiement:
@@ -72,10 +99,26 @@ class PasserellePaiement:
         """
         raise NotImplementedError
 
-    def initier_reversement(self, *args, **kwargs):
-        """Reverse l'argent au vendeur : sera implémenté avec le séquestre (B2)."""
-        raise NotImplementedError("Les reversements vendeur arrivent avec la tâche B2.")
+    def initier_reversement(self, mouvement):
+        """Verse ``mouvement.montant`` au vendeur (``mouvement.telephone``).
 
-    def rembourser(self, *args, **kwargs):
-        """Rembourse l'acheteur : sera implémenté avec le séquestre (B2)."""
-        raise NotImplementedError("Les remboursements arrivent avec la tâche B2.")
+        Retourne un ``ResultatOperation``. ``mouvement.reference`` doit être
+        transmise à la passerelle pour qu'un second envoi soit refusé chez elle.
+        """
+        raise NotImplementedError
+
+    def verifier_reversement(self, reference_externe):
+        """Retourne l'état réel d'un reversement (``ResultatOperation``)."""
+        raise NotImplementedError
+
+    def rembourser(self, mouvement):
+        """Rend ``mouvement.montant`` à l'acheteur pour le paiement d'origine.
+
+        Le paiement d'origine est ``mouvement.tentative_paiement`` (sa
+        référence identifie l'encaissement chez la passerelle).
+        """
+        raise NotImplementedError
+
+    def verifier_remboursement(self, reference_externe):
+        """Retourne l'état réel d'un remboursement (``ResultatOperation``)."""
+        raise NotImplementedError

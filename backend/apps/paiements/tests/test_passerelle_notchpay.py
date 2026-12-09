@@ -132,3 +132,139 @@ def test_erreur_http_traduite_sans_fuite(notchpay):
 
     assert "pk_test_factice" not in str(exc.value)
     assert "401" in str(exc.value)
+
+
+# --- Séquestre (B2) : reversements et remboursements --------------------------
+
+
+def ligne(**champs):
+    """Ligne de séquestre factice transmise à la passerelle."""
+    valeurs = {
+        "reference": "REV-42-abc",
+        "commande_id": 42,
+        "montant": 14250,
+        "operateur": "mtn",
+        "telephone": "+237670000000",
+        "nom_beneficiaire": "Jean Vendeur",
+        "motif": "Vente ALIMMA n°42",
+        "tentative_paiement": SimpleNamespace(reference="ALM-42-xyz"),
+    }
+    valeurs.update(champs)
+    return SimpleNamespace(**valeurs)
+
+
+def test_reversement_cree_le_beneficiaire_puis_le_transfert(notchpay):
+    """Deux appels avec la clé privée ; notre référence est transmise."""
+    reponses = [
+        {"beneficiary": {"id": "ben_1"}},
+        {"transfer": {"reference": "po.123", "status": "sent"}},
+    ]
+    with mock.patch.object(PasserelleNotchPay, "_requete", side_effect=reponses) as appel:
+        resultat = notchpay.initier_reversement(ligne())
+
+    assert resultat.statut == "en_attente"
+    assert resultat.reference_externe == "po.123"
+    beneficiaire, transfert = appel.call_args_list
+    assert beneficiaire.args[:2] == ("POST", "/beneficiaries")
+    assert beneficiaire.args[2]["account_number"] == "237670000000"
+    assert beneficiaire.kwargs == {"cle_privee": True}
+    assert transfert.args[:2] == ("POST", "/transfers")
+    assert transfert.args[2]["amount"] == 14250
+    assert transfert.args[2]["beneficiary"] == "ben_1"
+    assert transfert.args[2]["reference"] == "REV-42-abc"
+    assert transfert.kwargs == {"cle_privee": True}
+
+
+def test_reversement_operateur_inconnu_ou_beneficiaire_absent(notchpay):
+    """Échecs certains : rien n'est parti, un nouvel essai est possible."""
+    with pytest.raises(ErreurPasserelle) as exc:
+        notchpay.initier_reversement(ligne(operateur="wave"))
+    assert not exc.value.incertaine
+
+    with mock.patch.object(PasserelleNotchPay, "_requete", return_value={}):
+        with pytest.raises(ErreurPasserelle) as exc:
+            notchpay.initier_reversement(ligne())
+    assert not exc.value.incertaine
+
+
+def test_reversement_sans_reference_est_incertain(notchpay):
+    """Transfert accepté mais sans identifiant : on ne sait pas s'il est parti."""
+    reponses = [{"beneficiary": {"id": "ben_1"}}, {"transfer": {}}]
+    with mock.patch.object(PasserelleNotchPay, "_requete", side_effect=reponses):
+        with pytest.raises(ErreurPasserelle) as exc:
+            notchpay.initier_reversement(ligne())
+    assert exc.value.incertaine
+
+
+@pytest.mark.parametrize(
+    "statut, attendu",
+    [("complete", "effectue"), ("failed", "echoue"), ("reversed", "echoue"),
+     ("processing", "en_attente"), ("inconnu", "en_attente")],
+)
+def test_verification_d_un_transfert(notchpay, statut, attendu):
+    """Statuts Notch Pay d'un transfert ; enveloppe à la racine ou sous « data »."""
+    reponse = {"data": {"transfer": {"status": statut}}}
+    with mock.patch.object(PasserelleNotchPay, "_requete", return_value=reponse) as appel:
+        assert notchpay.verifier_reversement("po.123").statut == attendu
+    appel.assert_called_once_with("GET", "/transfers/po.123", cle_privee=True)
+
+
+def test_verification_sans_transfert_ni_remboursement(notchpay):
+    """Une réponse vide est une erreur, jamais un succès."""
+    with mock.patch.object(PasserelleNotchPay, "_requete", return_value={}):
+        with pytest.raises(ErreurPasserelle):
+            notchpay.verifier_reversement("po.123")
+        with pytest.raises(ErreurPasserelle):
+            notchpay.verifier_remboursement("rf_1")
+
+
+def test_remboursement_vise_le_paiement_d_origine(notchpay):
+    """Le remboursement cite la référence de l'encaissement et le montant exact."""
+    reponse = {"refund": {"id": "rf_1", "status": "pending"}}
+    with mock.patch.object(PasserelleNotchPay, "_requete", return_value=reponse) as appel:
+        resultat = notchpay.rembourser(ligne(montant=15000, motif=None))
+
+    assert resultat.reference_externe == "rf_1"
+    assert resultat.statut == "en_attente"
+    methode, chemin, corps = appel.call_args.args
+    assert (methode, chemin) == ("POST", "/refunds")
+    assert corps == {"payment": "ALM-42-xyz", "amount": 15000, "reason": "Remboursement ALIMMA"}
+
+    with mock.patch.object(PasserelleNotchPay, "_requete", return_value={"data": {}}):
+        with pytest.raises(ErreurPasserelle) as exc:
+            notchpay.rembourser(ligne())
+    assert exc.value.incertaine
+
+    reponse = {"refund": {"status": "complete"}}
+    with mock.patch.object(PasserelleNotchPay, "_requete", return_value=reponse):
+        assert notchpay.verifier_remboursement("rf_1").statut == "effectue"
+
+
+def test_coupure_reseau_et_erreur_serveur_sont_incertaines(notchpay):
+    """Sans réponse, ou avec une 5xx, l'envoi a peut-être eu lieu."""
+    from urllib.error import HTTPError, URLError
+
+    cible = "apps.paiements.passerelles.notchpay.urlopen"
+    for erreur, incertaine in [
+        (URLError("timeout"), True),
+        (HTTPError("https://api.notchpay.co/transfers", 502, "Bad", {}, None), True),
+        (HTTPError("https://api.notchpay.co/transfers", 422, "Bad", {}, None), False),
+    ]:
+        with mock.patch(cible, side_effect=erreur):
+            with pytest.raises(ErreurPasserelle) as exc:
+                notchpay.verifier_reversement("po.1")
+        assert exc.value.incertaine is incertaine
+
+
+def test_webhook_de_transfert_ou_de_remboursement(notchpay):
+    """Transferts : clé « event » ; remboursements : identifiant dans data.id."""
+    transfert = notchpay.lire_evenement(
+        json.dumps({"event": "transfer.complete", "data": {"reference": "po.1"}}).encode()
+    )
+    assert (transfert.evenement, transfert.reference, transfert.identifiant) == (
+        "transfer.complete", "po.1", "po.1"
+    )
+    remboursement = notchpay.lire_evenement(
+        json.dumps({"type": "refund.failed", "data": {"id": "rf_1"}}).encode()
+    )
+    assert (remboursement.reference, remboursement.identifiant) == ("rf_1", "rf_1")

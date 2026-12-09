@@ -365,6 +365,7 @@ components:
         code_promo: { type: string, nullable: true, description: Code promotionnel réellement appliqué. }
         frais_livraison: { type: integer, description: Frais de livraison en FCFA. }
         montant_total: { type: integer, description: montant_produit - montant_reduction + frais_livraison, en FCFA. }
+        commission_alimma: { type: integer, description: "Part ALIMMA figée à la commande (FCFA). Le vendeur reçoit montant_total - commission_alimma." }
         mode_paiement: { type: string, enum: [mobile_money, cod] }
         statut:
           type: string
@@ -436,6 +437,40 @@ components:
       properties:
         resultat: { type: string, enum: [succes, echec, expiration] }
         montant: { type: integer, minimum: 0, description: Montant annoncé par la fausse passerelle. }
+
+    CompteReversement:
+      type: object
+      description: Compte Mobile Money du vendeur. Le numéro complet n'est jamais renvoyé.
+      properties:
+        operateur: { type: string, enum: [mtn, orange] }
+        numero_masque: { type: string, example: "***123" }
+        nom_titulaire: { type: string }
+        updated_at: { type: string, format: date-time }
+        reversements_autorises_a_partir_de:
+          type: string
+          format: date-time
+          description: Après une modification, les versements attendent un délai de sécurité (24 h par défaut).
+
+    CompteReversementRequest:
+      type: object
+      required: [operateur, numero, nom_titulaire, code]
+      properties:
+        operateur: { type: string, enum: [mtn, orange] }
+        numero: { type: string, example: "690000123", description: "6XXXXXXXX ou +2376XXXXXXXX" }
+        nom_titulaire: { type: string, minLength: 2, maxLength: 120 }
+        code: { type: string, pattern: '^\d{6}$', description: Code reçu par SMS via /v1/vendeur/compte-reversement/code. }
+
+    Reversement:
+      type: object
+      properties:
+        reference: { type: string, example: REV-42-9f3a1c7e2b }
+        commande_id: { type: integer }
+        montant: { type: integer, description: Montant versé au vendeur (FCFA). }
+        statut: { type: string, enum: [en_attente, effectue, echoue] }
+        operateur: { type: string, nullable: true }
+        numero_masque: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        traite_at: { type: string, format: date-time, nullable: true }
 
     HistoriqueStatutCommande:
       type: object
@@ -1299,7 +1334,8 @@ paths:
         (en-tête ``X-Notch-Signature``, clé ``NOTCHPAY_WEBHOOK_SECRET``). Chaque
         webhook est journalisé, puis l'état réel est relu auprès de
         l'agrégateur avant toute mise à jour. Idempotent : un webhook rejoué ne
-        change rien.
+        change rien. Reçoit aussi les événements ``transfer.*`` (reversements
+        vendeur) et ``refund.*`` (remboursements acheteur) du séquestre.
       security: []
       parameters:
         - name: fournisseur
@@ -1502,6 +1538,81 @@ paths:
       summary: Récupérer mon code de parrainage et mes points cumulés
       responses:
         '200': { description: Code + statistiques de parrainage }
+
+  # -------------------------------------------------------------- VENDEUR (séquestre, B2)
+  /v1/vendeur/reversements:
+    get:
+      tags: [Vendeur]
+      operationId: vendeur_reversements_list
+      summary: Relevé de mes reversements
+      description: Versements des ventes du compte connecté, du plus récent au plus ancien.
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Relevé paginé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count: { type: integer }
+                  next: { type: string, nullable: true }
+                  previous: { type: string, nullable: true }
+                  results:
+                    type: array
+                    items: { $ref: '#/components/schemas/Reversement' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/vendeur/compte-reversement:
+    get:
+      tags: [Vendeur]
+      operationId: vendeur_compte_reversement_retrieve
+      summary: Voir mon compte de reversement
+      responses:
+        '200':
+          description: Compte configuré (numéro masqué)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompteReversement' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Vendeur]
+      operationId: vendeur_compte_reversement_update
+      summary: Créer ou remplacer mon compte de reversement (code SMS requis)
+      description: >-
+        Le code s'obtient avec POST /v1/vendeur/compte-reversement/code (envoyé au
+        téléphone du compte ALIMMA). Un SMS d'alerte est envoyé après chaque
+        changement, et les versements attendent ensuite un délai de sécurité.
+        Code faux ou expiré : 422 VALIDATION_ERROR sur le champ « code ».
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompteReversementRequest' }
+      responses:
+        '200':
+          description: Compte enregistré
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompteReversement' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { description: Trop de tentatives (RATE_LIMITED). }
+
+  /v1/vendeur/compte-reversement/code:
+    post:
+      tags: [Vendeur]
+      operationId: vendeur_compte_reversement_code
+      summary: Recevoir le code SMS de modification du compte de reversement
+      responses:
+        '202': { description: Code envoyé par SMS (valable 10 minutes, 3 essais). }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { description: Trop de demandes de code (RATE_LIMITED). }
 
   # -------------------------------------------------------------- VENDEUR PRO
   /v1/vendeur/boutique:

@@ -13,7 +13,10 @@ class OtpService:
 
     INSCRIPTION = "inscription"
     REINITIALISATION = "reinitialisation"
-    DUREES = {INSCRIPTION: 5 * 60, REINITIALISATION: 15 * 60}
+    # Confirme la création ou la modification du compte qui reçoit l'argent
+    # des ventes. Objectif séparé : un code d'inscription ne peut pas servir.
+    COMPTE_REVERSEMENT = "compte_reversement"
+    DUREES = {INSCRIPTION: 5 * 60, REINITIALISATION: 15 * 60, COMPTE_REVERSEMENT: 10 * 60}
     MAX_ESSAIS = 3
 
     @classmethod
@@ -104,3 +107,14 @@ class LoginAttemptLimiter:
     def clear(cls, identifier, request):
         """Supprime les échecs après une authentification réussie."""
         cache.delete(cls._key(identifier, request))
+
+
+def verifier_second_facteur(utilisateur, code, objectif):
+    """Point d'entrée UNIQUE de la double vérification des actions sensibles.
+
+    Aujourd'hui : code OTP envoyé par SMS au téléphone du compte
+    (``OtpService``). US-107 (authentification renforcée) branchera ici sa
+    méthode (application d'authentification, etc.) : les vues qui appellent
+    cette fonction n'auront rien à changer.
+    """
+    return OtpService.verifier(utilisateur.telephone, code, objectif)

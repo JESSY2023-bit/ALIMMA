@@ -448,8 +448,9 @@ préfixe.
 
 Les SMS et e-mails transactionnels sont traités hors requête HTTP par RQ. En
 local, Compose démarre trois processus : `backend`, `worker` (file `default`)
-et `scheduler`. Le scheduler enregistre le traitement idempotent des échéances
-de commande toutes les cinq minutes.
+et `scheduler`. Le scheduler enregistre deux travaux idempotents : les
+échéances de commande toutes les cinq minutes, et le suivi du séquestre
+(reversements, remboursements) toutes les dix minutes.
 
 ```bash
 docker compose --env-file infra/.env -f infra/docker-compose.yml up -d --build
@@ -521,8 +522,9 @@ curl -X POST http://localhost:8000/v1/dev/paiements/<reference>/simuler \
    privée et la **Hash Key** du webhook (`hsk_test_…`).
 2. Déclarez le webhook vers
    `https://<domaine-backend>/v1/paiements/webhook/notchpay` avec au moins les
-   événements `payment.complete`, `payment.failed`, `payment.canceled` et
-   `payment.expired`.
+   événements `payment.complete`, `payment.failed`, `payment.canceled`,
+   `payment.expired`, `transfer.complete`, `transfer.failed`,
+   `refund.complete` et `refund.failed`.
 3. Renseignez dans Render (jamais dans le dépôt) :
 
    ```dotenv
@@ -550,12 +552,61 @@ curl -X POST http://localhost:8000/v1/dev/paiements/<reference>/simuler \
 - Tous les webhooks sont journalisés dans `evenements_paiement`, y compris
   ceux dont la signature est invalide (à surveiller : tentative de fraude).
 - Les anomalies (montant incohérent, double encaissement, paiement reçu après
-  annulation) sont écrites en `ERROR` dans les logs et remontent dans Sentry :
-  elles demandent un remboursement manuel jusqu'à la tâche B2.
+  annulation) sont écrites en `ERROR` dans les logs (Sentry) et l'argent reçu
+  est **remboursé automatiquement** par le séquestre.
 - Si un webhook se perd, le suivi `GET /v1/commandes/{id}/paiement` relit
   l'état chez Notch Pay au plus une fois toutes les 15 secondes.
 - Les commandes non payées sont annulées après `PAIEMENT_EXPIRATION_MINUTES`
   par `traiter_echeances_commandes` (scheduler RQ, toutes les 5 minutes).
+
+## Séquestre et reversement vendeur
+
+L'argent payé par Mobile Money reste chez ALIMMA (solde Notch Pay) jusqu'à la
+fin de la commande, puis il est reversé au vendeur, moins la commission. Le
+détail du fonctionnement est dans `docs/BACKEND.md` (flux 5.4).
+
+### À préparer chez Notch Pay
+
+- **Solde de reversement** : les transferts partent du solde du compte
+  Notch Pay. Notch Pay facture des frais par transfert (ex. 100 FCFA pour
+  5 000 FCFA dans sa documentation) **en plus** du montant versé : ils sont à
+  la charge d'ALIMMA et doivent être couverts par la commission.
+- **Webhooks** `transfer.*` et `refund.*` déclarés (voir plus haut).
+- **À valider en sandbox avant la production** : la documentation Notch Pay
+  est contradictoire sur le format des bénéficiaires et des webhooks de
+  transfert. Faites un reversement et un remboursement de bout en bout en
+  sandbox (numéro `+237670000000`) et vérifiez les lignes du séquestre.
+
+### Commission
+
+Valeurs par défaut dans les variables `COMMISSION_POURCENTAGE` (5 %) et
+`FRAIS_SERVICE_FCFA` (0). Pour les changer sans redéployer, l'administration
+crée ou modifie dans `parametres_site` les clés `commission_pourcentage` et
+`frais_service_fcfa`. La commission est figée sur chaque commande à sa
+création : un changement ne s'applique qu'aux nouvelles commandes.
+
+### Contrôle et incidents
+
+```bash
+# Contrôle de l'invariant financier (lecture seule). Code de sortie 1 en cas
+# d'anomalie : à planifier chaque nuit et à brancher sur une alerte.
+python manage.py verifier_sequestre
+
+# Envoi d'argent à l'issue incertaine (coupure réseau pendant l'envoi) :
+# vérifiez d'abord l'opération dans le tableau de bord Notch Pay, puis
+python manage.py cloturer_mouvement REV-42-9f3a1c7e2b --statut effectue \
+    --motif "Transfert po.xxx vu complete dans Notch Pay"
+```
+
+- Une opération en échec est réessayée automatiquement au passage suivant de
+  la tâche de suivi, jusqu'à `SEQUESTRE_MAX_ECHECS` (3) échecs ; ensuite les
+  administrateurs reçoivent une alerte (SMS + e-mail + Sentry).
+- Une opération à l'issue **incertaine** n'est jamais renvoyée
+  automatiquement (risque de payer deux fois) : alerte immédiate, puis
+  clôture manuelle avec `cloturer_mouvement`.
+- Le registre `mouvements_sequestre` est en ajout seul : un trigger
+  PostgreSQL refuse toute suppression ou réécriture, même en SQL direct.
+  Une correction se fait toujours en ajoutant une ligne.
 
 ## Préparation de la production
 

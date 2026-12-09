@@ -109,6 +109,8 @@ class CommandeSerializer(serializers.ModelSerializer):
     montant_reduction = serializers.IntegerField(read_only=True)
     frais_livraison = serializers.IntegerField(read_only=True)
     montant_total = serializers.IntegerField(read_only=True)
+    # Part ALIMMA figée à la commande : le vendeur recevra montant_total - commission.
+    commission_alimma = serializers.IntegerField(read_only=True)
     code_promo = serializers.SlugRelatedField(read_only=True, slug_field="code")
     message = serializers.CharField(read_only=True, required=False)
     historique = serializers.SerializerMethodField()
@@ -131,6 +133,7 @@ class CommandeSerializer(serializers.ModelSerializer):
             "code_promo",
             "frais_livraison",
             "montant_total",
+            "commission_alimma",
             "mode_paiement",
             "statut",
             "mode_remise",

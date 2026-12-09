@@ -4,27 +4,36 @@
 - GET  /v1/commandes/{id}/paiement     : suivi du statut (le frontend interroge toutes les 5 s) ;
 - POST /v1/paiements/webhook/{fournisseur} : notifications signées de l'agrégateur ;
 - POST /v1/dev/paiements/{ref}/simuler : développement uniquement, décide de l'issue
-  d'un paiement simulé.
+  d'un paiement simulé ;
+- GET  /v1/vendeur/reversements          : relevé des versements du vendeur (B2) ;
+- GET/PUT /v1/vendeur/compte-reversement  : compte Mobile Money qui reçoit les ventes,
+  modifiable seulement avec le code SMS de POST …/compte-reversement/code.
 """
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from django.conf import settings
 from rest_framework import status
-from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.generics import ListAPIView
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import TelephoneVerifie
 from apps.accounts.serializers import ErreurSerializer
+from apps.accounts.services import OtpService, verifier_second_facteur
 from apps.commandes.views import commande_visible_pour
+from apps.notifications.services import notifier
 
-from .models import TentativePaiement
+from .models import CompteReversement, MouvementSequestre, TentativePaiement
 from .passerelles import ErreurPasserelle, obtenir_passerelle
 from .passerelles.simulee import PasserelleSimulee
 from .serializers import (
+    CompteReversementModificationSerializer,
+    CompteReversementSerializer,
     PaiementInitSerializer,
     PaiementSimulationSerializer,
     PaiementStatutSerializer,
+    ReversementSerializer,
     statut_paiement,
 )
 from .services import actualiser_depuis_passerelle, initier_paiement, traiter_webhook
@@ -170,3 +179,124 @@ class SimulationPaiementView(APIView):
         traiter_webhook(passerelle, corps, entetes)
         tentative.paiement.refresh_from_db()
         return Response(statut_paiement(tentative.paiement))
+
+
+class CodeCompteReversementView(APIView):
+    """Envoie par SMS le code qui confirmera le changement de compte."""
+
+    permission_classes = [IsAuthenticated, TelephoneVerifie]
+    throttle_scope = "otp"
+
+    @extend_schema(
+        tags=["Vendeur"],
+        request=None,
+        responses={
+            202: OpenApiResponse(description="Code envoyé par SMS"),
+            401: ErreurSerializer,
+            403: ErreurSerializer,
+            429: ErreurSerializer,
+        },
+        operation_id="vendeur_compte_reversement_code",
+        summary="Recevoir le code SMS de modification du compte de reversement",
+    )
+    def post(self, request):
+        """Le code part sur le téléphone du compte ALIMMA, pas sur le nouveau numéro."""
+        OtpService.envoyer(request.user, OtpService.COMPTE_REVERSEMENT)
+        return Response(
+            {"message": "Un code de confirmation a été envoyé par SMS."},
+            status=status.HTTP_202_ACCEPTED,
+        )
+
+
+class CompteReversementView(APIView):
+    """Consulte ou remplace le compte Mobile Money qui reçoit les ventes."""
+
+    permission_classes = [IsAuthenticated, TelephoneVerifie]
+
+    def get_throttles(self):
+        """Limite les essais de code sur la modification du compte."""
+        self.throttle_scope = "paiement" if self.request.method == "PUT" else None
+        return super().get_throttles()
+
+    @extend_schema(
+        tags=["Vendeur"],
+        responses={
+            200: CompteReversementSerializer,
+            401: ErreurSerializer,
+            403: ErreurSerializer,
+            404: ErreurSerializer,
+        },
+        operation_id="vendeur_compte_reversement_retrieve",
+        summary="Voir mon compte de reversement",
+    )
+    def get(self, request):
+        """Renvoie le compte avec un numéro masqué, ou 404 s'il n'existe pas."""
+        compte = CompteReversement.objects.filter(utilisateur=request.user).first()
+        if compte is None:
+            raise NotFound("Aucun compte de reversement n'est configuré.")
+        return Response(CompteReversementSerializer(compte).data)
+
+    @extend_schema(
+        tags=["Vendeur"],
+        request=CompteReversementModificationSerializer,
+        responses={
+            200: CompteReversementSerializer,
+            401: ErreurSerializer,
+            403: ErreurSerializer,
+            422: ErreurSerializer,
+            429: ErreurSerializer,
+        },
+        operation_id="vendeur_compte_reversement_update",
+        summary="Créer ou remplacer mon compte de reversement (code SMS requis)",
+    )
+    def put(self, request):
+        """Enregistre le compte après vérification du code, puis alerte par SMS."""
+        serializer = CompteReversementModificationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        donnees = serializer.validated_data
+        if not verifier_second_facteur(
+            request.user, donnees["code"], OtpService.COMPTE_REVERSEMENT
+        ):
+            # Erreur de validation sur le champ « code » (422), et non 401 : le
+            # frontend déconnecterait l'utilisateur à tort.
+            raise ValidationError({"code": ["Code de vérification invalide ou expiré."]})
+        compte, _ = CompteReversement.objects.update_or_create(
+            utilisateur=request.user,
+            defaults={
+                "operateur": donnees["operateur"],
+                "numero": donnees["numero"],
+                "nom_titulaire": donnees["nom_titulaire"],
+            },
+        )
+        # Alerte sur le téléphone du compte : si ce n'est pas le vendeur qui a
+        # fait le changement, il a le délai de sécurité pour réagir.
+        notifier(
+            request.user,
+            "compte_reversement_modifie",
+            {"operateur": compte.operateur.upper(), "fin_numero": compte.numero[-3:]},
+            canaux=("sms", "email"),
+        )
+        return Response(CompteReversementSerializer(compte).data)
+
+
+class ReversementsVendeurView(ListAPIView):
+    """Relevé paginé des versements reçus (ou en cours) par le vendeur."""
+
+    permission_classes = [IsAuthenticated]
+    serializer_class = ReversementSerializer
+
+    @extend_schema(
+        tags=["Vendeur"],
+        operation_id="vendeur_reversements_list",
+        summary="Relevé de mes reversements",
+    )
+    def get(self, request, *args, **kwargs):
+        """Liste paginée, du plus récent au plus ancien."""
+        return super().get(request, *args, **kwargs)
+
+    def get_queryset(self):
+        """Uniquement les versements des ventes du compte connecté."""
+        return MouvementSequestre.objects.filter(
+            type=MouvementSequestre.Type.REVERSEMENT,
+            commande__vendeur=self.request.user,
+        ).order_by("-created_at", "-id")

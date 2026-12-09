@@ -15,7 +15,10 @@ Règles importantes :
 - tout est idempotent : un même webhook reçu deux fois ne fait rien de plus ;
 - un échec de tentative n'annule pas la commande : l'acheteur peut relancer
   jusqu'à l'échéance (``Paiement.expire_at``). À l'échéance, la commande est
-  annulée par ``traiter_echeances_commandes`` et l'annonce remise en vente.
+  annulée par ``traiter_echeances_commandes`` et l'annonce remise en vente ;
+- tout argent réellement reçu est inscrit au séquestre (« blocage ») ; s'il
+  ne peut pas servir à la commande (montant incohérent, double paiement,
+  commande déjà annulée), il est remboursé automatiquement (B2).
 """
 import logging
 import secrets
@@ -29,6 +32,7 @@ from rest_framework.exceptions import APIException
 from apps.commandes.etats import transitionner
 from apps.commandes.models import Commande, Paiement
 
+from . import sequestre
 from .models import EvenementPaiement, TentativePaiement
 from .passerelles import ErreurPasserelle, obtenir_passerelle, passerelle_active
 
@@ -177,35 +181,52 @@ def appliquer_resultat(resultat):
         return f"tentative {resultat.statut}"
 
 
-def _confirmer(tentative, paiement, resultat):
-    """Valide un paiement réussi après contrôle strict du montant et de la devise."""
-    if resultat.montant != tentative.montant or (resultat.devise or "").upper() != "XAF":
-        # Montant ou devise différents de la demande : on refuse de confirmer.
-        # logger.error remonte dans Sentry pour une vérification humaine.
-        logger.error(
-            "Paiement refusé : montant ou devise incohérents",
-            extra={
-                "reference": tentative.reference,
-                "montant_attendu": tentative.montant,
-                "montant_recu": resultat.montant,
-                "devise_recue": resultat.devise,
-            },
-        )
-        return "refusé : montant ou devise incohérents"
-
+def _encaisser(tentative, resultat):
+    """Marque la tentative payée et inscrit l'argent reçu au séquestre."""
     tentative.statut = TentativePaiement.Statut.PAYEE
     if resultat.reference_externe:
         tentative.reference_externe = resultat.reference_externe
     tentative.save(update_fields=["statut", "reference_externe", "updated_at"])
+    return sequestre.bloquer(tentative, resultat.montant)
+
+
+def _confirmer(tentative, paiement, resultat):
+    """Valide un paiement réussi après contrôle strict du montant et de la devise."""
+    if (resultat.devise or "").upper() != "XAF" or not resultat.montant:
+        # Devise inconnue : impossible d'inscrire ce montant dans un registre
+        # en FCFA. On ne confirme rien ; un humain doit traiter (Sentry).
+        logger.error(
+            "Paiement refusé : devise incohérente",
+            extra={"reference": tentative.reference, "devise_recue": resultat.devise},
+        )
+        return "refusé : devise incohérente"
+
+    if resultat.montant != tentative.montant:
+        # L'argent est bien arrivé, mais pas le bon montant : on ne confirme
+        # pas la commande et on rend à l'acheteur exactement ce qu'il a payé.
+        logger.error(
+            "Paiement refusé : montant incohérent, remboursement automatique",
+            extra={
+                "reference": tentative.reference,
+                "montant_attendu": tentative.montant,
+                "montant_recu": resultat.montant,
+            },
+        )
+        blocage = _encaisser(tentative, resultat)
+        sequestre.rembourser_encaissement(blocage, "Montant reçu différent du montant dû.")
+        return "refusé : montant incohérent, remboursement lancé"
+
+    blocage = _encaisser(tentative, resultat)
 
     if paiement.statut == Paiement.Statut.PAYE:
         # Deux tentatives ont abouti : l'acheteur a payé deux fois. Le second
-        # encaissement devra être remboursé (outil de remboursement : B2).
+        # encaissement lui est rendu automatiquement.
         logger.error(
-            "Double encaissement détecté : remboursement à effectuer",
+            "Double encaissement détecté : remboursement automatique",
             extra={"reference": tentative.reference, "commande_id": paiement.commande_id},
         )
-        return "double encaissement : remboursement requis"
+        sequestre.rembourser_encaissement(blocage, "Paiement reçu en double.")
+        return "double encaissement : remboursement lancé"
 
     paiement.statut = Paiement.Statut.PAYE
     paiement.paye_at = timezone.now()
@@ -216,15 +237,18 @@ def _confirmer(tentative, paiement, resultat):
         update_fields=["statut", "paye_at", "reference_transaction", "operateur", "passerelle"]
     )
 
-    commande = Commande.objects.get(pk=paiement.commande_id)
+    # Verrou sur la commande : l'échéance (annulation) et ce paiement ne
+    # peuvent pas se croiser sans que l'un voie le résultat de l'autre.
+    commande = Commande.objects.select_for_update().get(pk=paiement.commande_id)
     if commande.statut != Commande.Statut.ATTENTE_PAIEMENT:
         # Le paiement arrive après l'annulation (échéance dépassée, par ex.).
-        # L'argent est encaissé mais la commande n'existe plus : remboursement.
+        # L'argent est encaissé mais la commande n'existe plus : on le rend.
         logger.error(
             "Paiement reçu sur une commande qui n'attend plus de paiement",
             extra={"reference": tentative.reference, "statut_commande": commande.statut},
         )
-        return "payé après annulation : remboursement requis"
+        sequestre.rembourser_encaissement(blocage, "Paiement reçu après l'annulation.")
+        return "payé après annulation : remboursement lancé"
 
     # La commande passe au vendeur ; transitionner notifie acheteur et vendeur.
     transitionner(
@@ -299,6 +323,14 @@ def traiter_webhook(passerelle, corps, entetes):
     evenement = _enregistrer_evenement(passerelle.nom, evenement_recu, texte)
     if evenement.traite_at is not None:
         # Livraison répétée d'un webhook déjà appliqué : rien à refaire.
+        return True
+
+    if evenement_recu.evenement.startswith(("transfer.", "refund.")):
+        # Reversement vendeur ou remboursement acheteur (séquestre, B2).
+        resume = sequestre.appliquer_evenement_operation(evenement_recu)
+        EvenementPaiement.objects.filter(pk=evenement.pk).update(
+            traite_at=timezone.now(), resultat=resume[:200]
+        )
         return True
 
     try:

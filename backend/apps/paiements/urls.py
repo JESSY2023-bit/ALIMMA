@@ -1,7 +1,14 @@
 """Routes du paiement Mobile Money (toutes sous le préfixe /v1/)."""
 from django.urls import path
 
-from .views import PaiementCommandeView, SimulationPaiementView, WebhookPaiementView
+from .views import (
+    CodeCompteReversementView,
+    CompteReversementView,
+    PaiementCommandeView,
+    ReversementsVendeurView,
+    SimulationPaiementView,
+    WebhookPaiementView,
+)
 
 urlpatterns = [
     path("commandes/<int:id>/paiement", PaiementCommandeView.as_view(), name="commande-paiement"),
@@ -16,5 +23,17 @@ urlpatterns = [
         "dev/paiements/<str:reference>/simuler",
         SimulationPaiementView.as_view(),
         name="dev-paiements-simuler",
+    ),
+    # Séquestre et reversement vendeur (B2).
+    path("vendeur/reversements", ReversementsVendeurView.as_view(), name="vendeur-reversements"),
+    path(
+        "vendeur/compte-reversement",
+        CompteReversementView.as_view(),
+        name="vendeur-compte-reversement",
+    ),
+    path(
+        "vendeur/compte-reversement/code",
+        CodeCompteReversementView.as_view(),
+        name="vendeur-compte-reversement-code",
     ),
 ]

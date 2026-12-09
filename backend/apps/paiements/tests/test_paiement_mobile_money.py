@@ -12,7 +12,7 @@ from apps.catalogue.models import Annonce, Categorie
 from apps.commandes.etats import transitionner
 from apps.commandes.models import Commande, Paiement
 from apps.commandes.services_commandes import creer_commande
-from apps.paiements.models import EvenementPaiement, TentativePaiement
+from apps.paiements.models import EvenementPaiement, MouvementSequestre, TentativePaiement
 from apps.paiements.passerelles import ErreurPasserelle
 from apps.paiements.passerelles.simulee import PasserelleSimulee, signer
 
@@ -203,7 +203,7 @@ def test_echec_puis_relance_reussie(client, acteurs):
 
 @pytest.mark.django_db
 def test_montant_falsifie_ne_confirme_rien(client, acteurs, caplog):
-    """Un montant différent de la demande est refusé et journalisé en erreur."""
+    """Un montant différent ne confirme rien ; l'argent reçu est rendu (B2)."""
     commande = nouvelle_commande(acteurs)
     reference = payer(client, commande, acteurs[1]).json()["reference"]
 
@@ -212,8 +212,12 @@ def test_montant_falsifie_ne_confirme_rien(client, acteurs, caplog):
     assert reponse.json()["statut"] == "en_attente"
     commande.refresh_from_db()
     assert commande.statut == Commande.Statut.ATTENTE_PAIEMENT
-    assert EvenementPaiement.objects.get().resultat == "refusé : montant ou devise incohérents"
-    assert "montant ou devise incohérents" in caplog.text
+    resultat = EvenementPaiement.objects.get().resultat
+    assert resultat == "refusé : montant incohérent, remboursement lancé"
+    assert "montant incohérent" in caplog.text
+    remboursement = MouvementSequestre.objects.get(type="remboursement")
+    assert remboursement.montant == 100
+    assert remboursement.statut == "en_attente"
 
 
 @pytest.mark.django_db
@@ -280,7 +284,7 @@ def test_webhook_rejoue_est_idempotent(client, acteurs):
 
 
 @pytest.mark.django_db
-def test_paiement_recu_apres_annulation_signale_un_remboursement(client, acteurs, caplog):
+def test_paiement_recu_apres_annulation_est_rembourse(client, acteurs, caplog):
     """Un paiement tardif sur une commande annulée ne la ressuscite pas."""
     commande = nouvelle_commande(acteurs)
     reference = payer(client, commande, acteurs[1]).json()["reference"]
@@ -291,8 +295,10 @@ def test_paiement_recu_apres_annulation_signale_un_remboursement(client, acteurs
     commande.refresh_from_db()
     assert commande.statut == Commande.Statut.ANNULEE
     resultat = EvenementPaiement.objects.get().resultat
-    assert resultat == "payé après annulation : remboursement requis"
+    assert resultat == "payé après annulation : remboursement lancé"
     assert "n'attend plus de paiement" in caplog.text
+    remboursement = MouvementSequestre.objects.get(type="remboursement")
+    assert remboursement.montant == commande.montant_total
 
 
 @pytest.mark.django_db

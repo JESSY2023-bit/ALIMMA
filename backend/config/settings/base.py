@@ -430,3 +430,24 @@ NOTCHPAY_WEBHOOK_SECRET = os.environ.get("NOTCHPAY_WEBHOOK_SECRET", "")
 PAIEMENT_SIMULATION_SECRET = os.environ.get(
     "PAIEMENT_SIMULATION_SECRET", "secret-de-simulation-local"
 )
+
+# --- Séquestre et reversement vendeur (B2) ---
+# Valeurs par défaut de la part ALIMMA. L'administration peut les changer à
+# chaud dans parametres_site (clés commission_pourcentage, frais_service_fcfa).
+# Le taux s'applique au prix de l'article après réduction, hors livraison.
+COMMISSION_POURCENTAGE = os.environ.get("COMMISSION_POURCENTAGE", "5")
+FRAIS_SERVICE_FCFA = int(os.environ.get("FRAIS_SERVICE_FCFA", "0"))
+# Délai après la livraison au-delà duquel une commande sans litige est
+# terminée automatiquement (l'argent est alors libéré pour le vendeur).
+SEQUESTRE_DELAI_CONFIRMATION_HEURES = int(
+    os.environ.get("SEQUESTRE_DELAI_CONFIRMATION_HEURES", "72")
+)
+# Après ce nombre d'échecs d'un reversement ou d'un remboursement, on arrête
+# les essais automatiques et on alerte les administrateurs.
+SEQUESTRE_MAX_ECHECS = int(os.environ.get("SEQUESTRE_MAX_ECHECS", "3"))
+# Après un changement de compte de reversement, on attend ce délai avant de
+# verser : si le compte du vendeur a été piraté, il a le temps de réagir au
+# SMS d'alerte avant que l'argent parte.
+REVERSEMENT_DELAI_CHANGEMENT_COMPTE_HEURES = int(
+    os.environ.get("REVERSEMENT_DELAI_CHANGEMENT_COMPTE_HEURES", "24")
+)

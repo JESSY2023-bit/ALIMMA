@@ -110,6 +110,10 @@ class Commande(models.Model):
     montant_reduction = models.PositiveBigIntegerField(default=0)
     frais_livraison = models.PositiveBigIntegerField(default=0)
     montant_total = models.PositiveBigIntegerField()
+    # Part d'ALIMMA (pourcentage + frais de service fixes), calculée et figée
+    # à la création : un changement de taux ne touche pas les ventes en cours.
+    # Le vendeur reçoit montant_total - commission_alimma à la fin.
+    commission_alimma = models.PositiveBigIntegerField(default=0, db_default=0)
     code_promo = models.ForeignKey(
         "CodePromo",
         on_delete=models.SET_NULL,
@@ -148,6 +152,11 @@ class Commande(models.Model):
                     )
                 ),
                 name="commandes_total_traceable",
+            ),
+            # ALIMMA ne peut jamais prélever plus que ce que l'acheteur a payé.
+            models.CheckConstraint(
+                condition=models.Q(commission_alimma__lte=models.F("montant_total")),
+                name="commandes_commission_plafonnee",
             ),
         ]
         indexes = [

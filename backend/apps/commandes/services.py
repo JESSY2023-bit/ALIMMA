@@ -1,6 +1,7 @@
 """Services sans état du panier conservé dans Redis."""
 from decimal import Decimal, InvalidOperation
 
+from django.conf import settings
 from django.core.cache import cache
 
 from apps.catalogue.models import Annonce
@@ -10,6 +11,10 @@ from .models import ParametreSite
 
 PANIER_TTL_SECONDES = 7 * 24 * 60 * 60
 FRAIS_LIVRAISON_CLE = "frais_livraison_defaut"
+# Paramètres modifiables par l'administration (table parametres_site). Sans
+# valeur en base, les valeurs par défaut des settings s'appliquent.
+COMMISSION_POURCENTAGE_CLE = "commission_pourcentage"
+FRAIS_SERVICE_CLE = "frais_service_fcfa"
 
 
 def cle_panier(utilisateur_id):
@@ -43,16 +48,35 @@ def enregistrer_contenu(utilisateur_id, contenu):
         cache.delete(cle)
 
 
+def _parametre_decimal(cle, defaut):
+    """Lit un paramètre numérique positif ; une valeur illisible donne ``defaut``."""
+    valeur = ParametreSite.objects.filter(cle=cle).values_list("valeur", flat=True).first()
+    try:
+        nombre = Decimal(valeur) if valeur is not None else Decimal(str(defaut))
+    except (InvalidOperation, TypeError):
+        nombre = Decimal(str(defaut))
+    return max(nombre, Decimal("0"))
+
+
 def frais_livraison():
     """Lit les frais configurés, ou zéro si le paramètre n'est pas encore défini."""
-    valeur = ParametreSite.objects.filter(cle=FRAIS_LIVRAISON_CLE).values_list(
-        "valeur", flat=True
-    ).first()
-    try:
-        frais = Decimal(valeur) if valeur is not None else Decimal("0")
-    except (InvalidOperation, TypeError):
-        return Decimal("0")
-    return fcfa(max(frais, Decimal("0")))
+    return fcfa(_parametre_decimal(FRAIS_LIVRAISON_CLE, 0))
+
+
+def commission_alimma(montant_produit_net, montant_total):
+    """Calcule la part ALIMMA d'une vente, arrondie au FCFA inférieur.
+
+    Commission = pourcentage du prix de l'article après réduction (les frais
+    de livraison reviennent entièrement au vendeur, qui livre lui-même)
+    + frais de service fixes. Elle ne dépasse jamais le total payé.
+    """
+    pourcentage = min(
+        _parametre_decimal(COMMISSION_POURCENTAGE_CLE, settings.COMMISSION_POURCENTAGE),
+        Decimal("100"),
+    )
+    frais_service = _parametre_decimal(FRAIS_SERVICE_CLE, settings.FRAIS_SERVICE_FCFA)
+    commission = fcfa(Decimal(montant_produit_net) * pourcentage / 100) + fcfa(frais_service)
+    return min(commission, montant_total)
 
 
 def construire_panier(utilisateur_id):

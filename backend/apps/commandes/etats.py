@@ -4,6 +4,7 @@ from rest_framework.exceptions import APIException
 
 from apps.catalogue.models import Annonce
 from apps.notifications.services import notifier
+from apps.paiements import sequestre
 
 from .models import Commande, HistoriqueStatutCommande
 
@@ -123,6 +124,11 @@ def transitionner(commande, cible, acteur, motif=None):
             if not commandes_en_cours:
                 annonce.statut = Annonce.Statut.VENDUE
                 annonce.save(update_fields=["statut", "updated_at"])
+
+        # Séquestre : « terminee » libère l'argent pour le vendeur, « annulee »
+        # et « remboursee » le rendent à l'acheteur. Même transaction que le
+        # changement de statut : l'un ne peut pas exister sans l'autre.
+        sequestre.reagir_transition(commande, cible)
 
         contexte = {"commande_id": commande.id, "statut": cible}
         for utilisateur in (commande.acheteur, commande.vendeur):

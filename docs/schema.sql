@@ -230,6 +230,8 @@ CREATE TABLE commandes (
     montant_reduction   BIGINT NOT NULL DEFAULT 0,
     frais_livraison     BIGINT NOT NULL DEFAULT 0,
     montant_total       BIGINT NOT NULL,
+    -- Part ALIMMA (pourcentage + frais de service) figée à la création (B2).
+    commission_alimma   BIGINT NOT NULL DEFAULT 0,
     code_promo_id       BIGINT,
     mode_paiement       mode_paiement NOT NULL,
     statut              statut_commande NOT NULL DEFAULT 'attente_paiement',
@@ -246,7 +248,9 @@ CREATE TABLE commandes (
     CONSTRAINT commandes_reduction_plafonnee
         CHECK (montant_reduction <= montant_produit),
     CONSTRAINT commandes_total_traceable
-        CHECK (montant_total = montant_produit - montant_reduction + frais_livraison)
+        CHECK (montant_total = montant_produit - montant_reduction + frais_livraison),
+    CONSTRAINT commandes_commission_plafonnee
+        CHECK (commission_alimma <= montant_total)
 );
 CREATE INDEX idx_commandes_acheteur ON commandes(acheteur_id);
 CREATE INDEX idx_commandes_vendeur ON commandes(vendeur_id);
@@ -313,6 +317,89 @@ CREATE TABLE evenements_paiement (
 CREATE UNIQUE INDEX evenements_paiement_uniques
     ON evenements_paiement(fournisseur, reference, evenement)
     WHERE signature_valide;
+
+-- Séquestre (B2) : livre de comptes en AJOUT SEUL de l'argent confié à ALIMMA.
+-- Types : blocage (reçu de l'acheteur), liberation (commande terminée),
+-- commission (part ALIMMA), reversement (versé au vendeur), remboursement
+-- (rendu à l'acheteur). Invariant d'une commande close :
+--   blocage = remboursement + commission + reversement   (lignes effectuées)
+CREATE TABLE mouvements_sequestre (
+    id                  BIGSERIAL PRIMARY KEY,
+    commande_id         BIGINT NOT NULL REFERENCES commandes(id),
+    type                VARCHAR(20) NOT NULL,
+    montant             BIGINT NOT NULL CHECK (montant > 0),
+    statut              VARCHAR(20) NOT NULL,           -- en_attente | effectue | echoue
+    reference           VARCHAR(64) NOT NULL UNIQUE,    -- référence ALIMMA
+    reference_externe   VARCHAR(100),                   -- identifiant passerelle
+    passerelle          VARCHAR(30),
+    tentative_paiement_id BIGINT REFERENCES tentatives_paiement(id),
+    operateur           VARCHAR(10),                    -- bénéficiaire figé
+    telephone           VARCHAR(20),
+    nom_beneficiaire    VARCHAR(120),
+    motif               VARCHAR(200),
+    tentatives          INTEGER NOT NULL DEFAULT 0 CHECK (tentatives >= 0),
+    erreur              VARCHAR(300),
+    traite_at           TIMESTAMPTZ,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_sequestre_commande ON mouvements_sequestre(commande_id, type);
+CREATE INDEX idx_sequestre_type_statut ON mouvements_sequestre(type, statut);
+-- Un encaissement n'est bloqué qu'une fois et remboursé qu'une fois.
+CREATE UNIQUE INDEX sequestre_blocage_unique
+    ON mouvements_sequestre(tentative_paiement_id) WHERE type = 'blocage';
+CREATE UNIQUE INDEX sequestre_remboursement_unique
+    ON mouvements_sequestre(tentative_paiement_id)
+    WHERE type = 'remboursement' AND statut <> 'echoue';
+-- Une commande n'est libérée, commissionnée et reversée qu'une fois.
+CREATE UNIQUE INDEX sequestre_liberation_unique
+    ON mouvements_sequestre(commande_id) WHERE type = 'liberation';
+CREATE UNIQUE INDEX sequestre_commission_unique
+    ON mouvements_sequestre(commande_id) WHERE type = 'commission';
+CREATE UNIQUE INDEX sequestre_reversement_unique
+    ON mouvements_sequestre(commande_id)
+    WHERE type = 'reversement' AND statut <> 'echoue';
+
+-- Ajout seul, garanti par la base : ni suppression, ni réécriture d'une ligne
+-- terminée ; sur une ligne en attente, seuls les champs de suivi changent.
+CREATE OR REPLACE FUNCTION sequestre_ajout_seul() RETURNS trigger AS $$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION 'mouvements_sequestre : suppression interdite (registre en ajout seul)';
+    END IF;
+    IF OLD.statut <> 'en_attente' THEN
+        RAISE EXCEPTION 'mouvements_sequestre : une ligne terminée ne se modifie plus';
+    END IF;
+    IF NEW.commande_id IS DISTINCT FROM OLD.commande_id
+        OR NEW.type IS DISTINCT FROM OLD.type
+        OR NEW.montant IS DISTINCT FROM OLD.montant
+        OR NEW.reference IS DISTINCT FROM OLD.reference
+        OR NEW.passerelle IS DISTINCT FROM OLD.passerelle
+        OR NEW.tentative_paiement_id IS DISTINCT FROM OLD.tentative_paiement_id
+        OR NEW.operateur IS DISTINCT FROM OLD.operateur
+        OR NEW.telephone IS DISTINCT FROM OLD.telephone
+        OR NEW.nom_beneficiaire IS DISTINCT FROM OLD.nom_beneficiaire
+        OR NEW.motif IS DISTINCT FROM OLD.motif
+        OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
+        RAISE EXCEPTION 'mouvements_sequestre : seuls les champs de suivi sont modifiables';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_sequestre_ajout_seul
+    BEFORE UPDATE OR DELETE ON mouvements_sequestre
+    FOR EACH ROW EXECUTE FUNCTION sequestre_ajout_seul();
+
+-- Compte Mobile Money qui reçoit les ventes d'un vendeur (modifiable par OTP).
+CREATE TABLE comptes_reversement (
+    id                  BIGSERIAL PRIMARY KEY,
+    utilisateur_id      BIGINT NOT NULL UNIQUE REFERENCES utilisateurs(id) ON DELETE CASCADE,
+    operateur           VARCHAR(10) NOT NULL,           -- mtn | orange
+    numero              VARCHAR(20) NOT NULL,           -- +2376XXXXXXXX
+    nom_titulaire       VARCHAR(120) NOT NULL,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
 CREATE TABLE livraisons (
     id                  BIGSERIAL PRIMARY KEY,

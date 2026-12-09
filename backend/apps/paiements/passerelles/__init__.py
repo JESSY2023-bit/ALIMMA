@@ -1,7 +1,13 @@
 """Choix de la passerelle de paiement selon la configuration."""
 from django.conf import settings
 
-from .base import ErreurPasserelle, EvenementRecu, PasserellePaiement, ResultatPaiement
+from .base import (
+    ErreurPasserelle,
+    EvenementRecu,
+    PasserellePaiement,
+    ResultatOperation,
+    ResultatPaiement,
+)
 from .notchpay import PasserelleNotchPay
 from .simulee import PasserelleSimulee
 
@@ -9,6 +15,7 @@ __all__ = [
     "ErreurPasserelle",
     "EvenementRecu",
     "PasserellePaiement",
+    "ResultatOperation",
     "ResultatPaiement",
     "obtenir_passerelle",
     "passerelle_active",

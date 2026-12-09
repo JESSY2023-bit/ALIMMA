@@ -12,10 +12,15 @@ Parcours d'un paiement :
 4. Notch Pay envoie un webhook signé ; on revérifie alors l'état réel avec
    GET /payments/{ref} avant de confirmer la commande.
 
-Points non documentés par Notch Pay (à surveiller en sandbox) : la forme
-exacte du corps des webhooks de paiement et le type du champ « transaction »
-(chaîne ou objet). Le code accepte les deux et ne fait jamais confiance au
-contenu du webhook : seul GET /payments/{ref} fait foi.
+Reversements vendeur (B2) : POST /beneficiaries puis POST /transfers ;
+remboursements : POST /refunds. Ces opérations utilisent la clé privée.
+
+Points non documentés ou contradictoires chez Notch Pay (à valider en
+sandbox) : la forme exacte des webhooks (clé « type » ou « event »),
+l'enveloppe des réponses (objet à la racine ou sous « data »), le format du
+bénéficiaire, et l'absence de protection contre les doublons de transfert.
+Le code accepte les variantes connues et ne fait jamais confiance au contenu
+d'un webhook : l'état est toujours relu par un GET.
 """
 import hashlib
 import hmac
@@ -26,7 +31,13 @@ from urllib.request import Request, urlopen
 
 from django.conf import settings
 
-from .base import ErreurPasserelle, EvenementRecu, PasserellePaiement, ResultatPaiement
+from .base import (
+    ErreurPasserelle,
+    EvenementRecu,
+    PasserellePaiement,
+    ResultatOperation,
+    ResultatPaiement,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -45,8 +56,37 @@ STATUTS = {
     "expired": "expiree",
 }
 
+# Vocabulaire Notch Pay des transferts et remboursements → statuts d'une
+# ligne du séquestre. « reversed » : le transfert a été annulé par
+# l'opérateur, l'argent est revenu sur le solde ALIMMA.
+STATUTS_OPERATION = {
+    "pending": "en_attente",
+    "sent": "en_attente",
+    "processing": "en_attente",
+    "complete": "effectue",
+    "failed": "echoue",
+    "reversed": "echoue",
+}
+
 ENTETE_SIGNATURE = "X-Notch-Signature"
 DELAI_RESEAU_SECONDES = 15
+
+
+def _statut_operation(objet):
+    """Traduit le statut Notch Pay d'un transfert ou d'un remboursement."""
+    return STATUTS_OPERATION.get(str(objet.get("status", "")).lower(), "en_attente")
+
+
+def _objet(reponse, nom):
+    """Retourne ``reponse[nom]`` ou ``reponse["data"][nom]`` selon la forme reçue.
+
+    La documentation Notch Pay montre les deux enveloppes selon les pages.
+    """
+    objet = reponse.get(nom)
+    if not isinstance(objet, dict):
+        donnees = reponse.get("data")
+        objet = donnees.get(nom) if isinstance(donnees, dict) else None
+    return objet if isinstance(objet, dict) else {}
 
 
 def _transaction(reponse):
@@ -93,9 +133,21 @@ class PasserelleNotchPay(PasserellePaiement):
         except HTTPError as exc:
             # Le code HTTP suffit au diagnostic ; le corps peut contenir des
             # données de l'acheteur et n'est donc pas journalisé.
-            raise ErreurPasserelle(f"Notch Pay a répondu {exc.code} sur {chemin}.") from exc
-        except (URLError, TimeoutError, ValueError) as exc:
-            raise ErreurPasserelle(f"Notch Pay est injoignable ({chemin}).") from exc
+            # Une erreur 4xx est un refus net (rien n'a été exécuté) ; une 5xx
+            # laisse un doute sur ce que Notch Pay a fait de la demande.
+            raise ErreurPasserelle(
+                f"Notch Pay a répondu {exc.code} sur {chemin}.", incertaine=exc.code >= 500
+            ) from exc
+        except (URLError, TimeoutError) as exc:
+            # Pas de réponse : la demande a peut-être été exécutée quand même.
+            raise ErreurPasserelle(
+                f"Notch Pay est injoignable ({chemin}).", incertaine=True
+            ) from exc
+        except ValueError as exc:
+            # Réponse reçue mais illisible : la demande est arrivée, l'issue est inconnue.
+            raise ErreurPasserelle(
+                f"Réponse illisible de Notch Pay ({chemin}).", incertaine=True
+            ) from exc
 
     def initier_paiement(self, tentative):
         """Crée le paiement puis déclenche l'invite USSD sur le téléphone."""
@@ -146,6 +198,106 @@ class PasserelleNotchPay(PasserellePaiement):
             reference_externe=transaction.get("id"),
         )
 
+    def initier_reversement(self, mouvement):
+        """Verse la part du vendeur sur son compte Mobile Money.
+
+        Deux appels, avec la clé privée : création du bénéficiaire, puis
+        transfert. Notch Pay ne documente aucune protection contre les
+        doublons : c'est ALIMMA qui garantit qu'une ligne n'est envoyée
+        qu'une fois (voir ``sequestre.executer_mouvement``).
+        """
+        canal = CANAUX.get(mouvement.operateur)
+        if canal is None:
+            raise ErreurPasserelle(f"Opérateur non pris en charge : {mouvement.operateur}.")
+        beneficiaire = _objet(
+            self._requete(
+                "POST",
+                "/beneficiaries",
+                {
+                    "channel": canal,
+                    "name": mouvement.nom_beneficiaire,
+                    # Numéro sans le « + » (format attendu : 2376XXXXXXXX).
+                    "account_number": mouvement.telephone.lstrip("+"),
+                    "phone": mouvement.telephone,
+                    "country": "CM",
+                    "reference": f"{mouvement.reference}-B",
+                },
+                cle_privee=True,
+            ),
+            "beneficiary",
+        )
+        if not beneficiaire.get("id"):
+            raise ErreurPasserelle("Notch Pay n'a pas créé le bénéficiaire.")
+        # Après ce point, une coupure réseau laisse un doute : le transfert a
+        # pu partir. _requete marque alors l'erreur « incertaine ».
+        transfert = _objet(
+            self._requete(
+                "POST",
+                "/transfers",
+                {
+                    "amount": mouvement.montant,
+                    "currency": "XAF",
+                    "description": f"Vente ALIMMA n°{mouvement.commande_id}",
+                    "beneficiary": beneficiaire["id"],
+                    "channel": canal,
+                    "reference": mouvement.reference,
+                },
+                cle_privee=True,
+            ),
+            "transfer",
+        )
+        if not transfert.get("reference"):
+            raise ErreurPasserelle("Réponse de transfert sans référence.", incertaine=True)
+        return ResultatOperation(
+            statut=_statut_operation(transfert), reference_externe=transfert["reference"]
+        )
+
+    def verifier_reversement(self, reference_externe):
+        """Relit un transfert (« po.… ») chez Notch Pay."""
+        transfert = _objet(
+            self._requete("GET", f"/transfers/{reference_externe}", cle_privee=True),
+            "transfer",
+        )
+        if not transfert:
+            raise ErreurPasserelle("Réponse Notch Pay sans transfert.")
+        return ResultatOperation(
+            statut=_statut_operation(transfert), reference_externe=reference_externe
+        )
+
+    def rembourser(self, mouvement):
+        """Rend à l'acheteur tout ou partie d'un paiement encaissé."""
+        remboursement = _objet(
+            self._requete(
+                "POST",
+                "/refunds",
+                {
+                    "payment": mouvement.tentative_paiement.reference,
+                    "amount": mouvement.montant,
+                    "reason": (mouvement.motif or "Remboursement ALIMMA")[:200],
+                },
+                cle_privee=True,
+            ),
+            "refund",
+        )
+        if not remboursement.get("id"):
+            raise ErreurPasserelle(
+                "Réponse de remboursement sans identifiant.", incertaine=True
+            )
+        return ResultatOperation(
+            statut=_statut_operation(remboursement), reference_externe=remboursement["id"]
+        )
+
+    def verifier_remboursement(self, reference_externe):
+        """Relit un remboursement chez Notch Pay."""
+        remboursement = _objet(
+            self._requete("GET", f"/refunds/{reference_externe}", cle_privee=True), "refund"
+        )
+        if not remboursement:
+            raise ErreurPasserelle("Réponse Notch Pay sans remboursement.")
+        return ResultatOperation(
+            statut=_statut_operation(remboursement), reference_externe=reference_externe
+        )
+
     def verifier_signature(self, corps, entetes):
         """Vérifie le HMAC-SHA256 hexadécimal du corps brut avec la « Hash Key ».
 
@@ -164,12 +316,22 @@ class PasserelleNotchPay(PasserellePaiement):
         """Extrait le type d'événement et notre référence du webhook Notch Pay."""
         try:
             donnees = json.loads(corps)
-            evenement = str(donnees["type"])
-        except (ValueError, KeyError, TypeError) as exc:
+            # Selon les pages de la doc, le nom de l'événement est dans
+            # « type » (paiements, remboursements) ou « event » (transferts).
+            evenement = str(donnees.get("type") or donnees["event"])
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
             raise ValueError("Webhook Notch Pay illisible.") from exc
         objet = donnees.get("data") or {}
         if not isinstance(objet, dict):
             objet = {}
+        if evenement.startswith(("transfer.", "refund.")):
+            # Transfert : data.reference est l'identifiant Notch Pay « po.… » ;
+            # remboursement : data.id. On garde les deux pour retrouver la ligne.
+            return EvenementRecu(
+                reference=objet.get("reference") or objet.get("id"),
+                evenement=evenement,
+                identifiant=objet.get("id") or objet.get("reference"),
+            )
         transaction = objet.get("transaction")
         reference = (
             objet.get("reference")

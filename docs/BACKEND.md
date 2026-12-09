@@ -4,7 +4,7 @@
 > Django d'ALIMMA. **Il est mis à jour à chaque modification du backend** :
 > une PR qui change un comportement décrit ici doit aussi modifier ce fichier.
 >
-> Dernière mise à jour : 09/12/2026 — stock par annonce, paiement Mobile Money (B1).
+> Dernière mise à jour : 09/12/2026 — séquestre et reversement vendeur (B2).
 
 ## Sommaire
 
@@ -170,7 +170,10 @@ Dans chaque app, on retrouve la même répartition :
   historique, effets sur l'annonce, notifications.
 - Échéances (`traiter_echeances_commandes`, toutes les 5 min) : commande non
   payée après `PAIEMENT_EXPIRATION_MINUTES` (15 min par défaut) → annulée ;
-  vendeur muet après 24 h → annulée.
+  vendeur muet après 24 h → annulée ; livrée depuis
+  `SEQUESTRE_DELAI_CONFIRMATION_HEURES` (72 h) sans litige → terminée.
+- `commission_alimma` : part ALIMMA calculée et **figée** à la création de la
+  commande (`commandes/services.py`, `commission_alimma()`).
 
 ### paiements — Mobile Money
 
@@ -180,6 +183,13 @@ Dans chaque app, on retrouve la même répartition :
   compris ceux dont la signature est fausse.
 - `passerelles/` : interface commune (`base.py`), `simulee.py` (dev et tests,
   aucun réseau) et `notchpay.py` (production). Voir le flux 5.2.
+- `MouvementSequestre` : livre de comptes **en ajout seul** de l'argent confié
+  à ALIMMA (blocage, libération, commission, reversement, remboursement).
+  Toute la logique est dans `sequestre.py`. Voir le flux 5.4.
+- `CompteReversement` : compte Mobile Money du vendeur, modifiable seulement
+  avec un code SMS.
+- Commandes : `verifier_sequestre` (contrôle de l'invariant, lecture seule) et
+  `cloturer_mouvement` (clôture manuelle d'un envoi à l'issue incertaine).
 
 ### moderation — validation des annonces
 
@@ -246,8 +256,8 @@ Règles à retenir :
 - **Échec d'une tentative** : la commande reste en attente, l'acheteur peut
   relancer (nouvelle référence) jusqu'à `expire_at`.
 - **Anomalies** (montant incohérent, double encaissement, paiement après
-  annulation) : rien n'est confirmé, une erreur est journalisée (Sentry) ; le
-  remboursement est manuel jusqu'à la tâche B2.
+  annulation) : rien n'est confirmé, une erreur est journalisée (Sentry) et
+  l'argent reçu est remboursé automatiquement par le séquestre.
 - **Webhook perdu** : le `GET` de suivi relit la passerelle au plus toutes les
   15 s.
 - En local, la passerelle simulée et `POST /v1/dev/paiements/{ref}/simuler`
@@ -269,6 +279,46 @@ attente_paiement ──(paiement confirmé)──▶ attente_vendeur ──(vend
 
 La table exacte (qui a le droit de faire quoi) est dans `etats.py`.
 
+### 5.4 Séquestre : de l'argent de l'acheteur au vendeur
+
+```
+paiement confirmé ──▶ BLOCAGE (15 000)
+                          │
+     ┌────────────────────┼──────────────────────────────┐
+ annulee / remboursee   litige                        terminee
+     │                (rien ne bouge)          (acheteur ou 72 h ou modérateur)
+     ▼                                                   ▼
+REMBOURSEMENT (15 000)                      LIBERATION (15 000)
+ → acheteur                                  ├─ COMMISSION (750, part ALIMMA)
+                                             └─ REVERSEMENT (14 250) → vendeur
+```
+
+- Le séquestre réagit dans `transitionner()` (même transaction que le
+  changement de statut) : `terminee` libère, `annulee`/`remboursee`
+  rembourse. Un litige gèle l'argent : rien n'est libéré avant la décision.
+- **Registre en ajout seul** : on n'efface ni ne réécrit jamais une ligne ;
+  seul le suivi d'une opération en attente (statut, référence externe)
+  évolue. Protégé dans `save()` **et** par un trigger PostgreSQL.
+- **Jamais deux reversements** : chaque ligne n'est envoyée qu'une fois
+  (compteur `tentatives` posé sous verrou avant l'appel réseau) ; réessayer,
+  c'est créer une nouvelle ligne ; la base refuse deux reversements actifs
+  pour une même commande.
+- **Échec certain** (refus de la passerelle) : nouvel essai au passage
+  suivant de `suivre_sequestre` (toutes les 10 min), alerte admin après
+  `SEQUESTRE_MAX_ECHECS` échecs.
+- **Issue incertaine** (coupure pendant l'envoi) : aucun renvoi automatique,
+  alerte admin, clôture manuelle après vérification chez Notch Pay.
+- **Compte du vendeur** : sans compte, l'argent attend (SMS d'invitation).
+  Après un changement de compte (code SMS obligatoire + SMS d'alerte), les
+  versements attendent `REVERSEMENT_DELAI_CHANGEMENT_COMPTE_HEURES` (24 h).
+- **Commission** : pourcentage du prix après réduction (hors livraison) +
+  frais de service fixes, figée à la commande. Paramètres dans
+  `parametres_site` (`commission_pourcentage`, `frais_service_fcfa`).
+- **Invariant**, contrôlé par `python manage.py verifier_sequestre` :
+  pour une commande close, encaissé = remboursé + commission + reversé.
+- Les commandes en paiement à la livraison ne passent pas par le séquestre :
+  ALIMMA n'a rien encaissé.
+
 ## 6. Sécurité
 
 Ce qui est en place, et ce qu'il ne faut pas casser :
@@ -281,6 +331,9 @@ Ce qui est en place, et ce qu'il ne faut pas casser :
 | Mots de passe | bcrypt ; OTP hachés dans Redis ; refresh tokens blacklistés à la déconnexion et à la réinitialisation. |
 | Abus | Quotas DRF par IP réelle (`NUM_PROXIES`) ou par compte : inscription, login, OTP, publication, paiement. |
 | Webhooks | Signature HMAC vérifiée en temps constant, état relu auprès de la passerelle, journal d'audit. |
+| Argent | Registre du séquestre en ajout seul (trigger SQL), un seul envoi par ligne, contraintes uniques contre les doubles reversements, invariant vérifiable en production. |
+| Compte de reversement | Code SMS obligatoire (point d'entrée `verifier_second_facteur`, prêt pour US-107), SMS d'alerte, délai de 24 h avant versement, numéro toujours masqué dans l'API. |
+| Rôles | Les comptes `moderateur` et `administrateur` ne peuvent pas acheter (ils arbitrent les litiges). |
 | Secrets | Jamais dans le dépôt : uniquement `backend/.env` (ignoré par Git) ou les variables Render. |
 | Production | `DEBUG=False`, HTTPS forcé, HSTS, cookies sécurisés, passerelle simulée interdite, `DJANGO_SECRET_KEY` d'au moins 32 caractères (démarrage refusé sinon), admin Django sur un chemin configurable (`ADMIN_URL`). |
 | Réponses publiques | Volumes bornés : pagination du catalogue, carte plafonnée à 200 annonces. |
@@ -364,8 +417,11 @@ Ce qui est en place, et ce qu'il ne faut pas casser :
 ### Brancher un autre agrégateur de paiement
 
 1. Créer `apps/paiements/passerelles/<nom>.py` avec une classe héritant de
-   `PasserellePaiement` (5 méthodes : initier, vérifier le statut, vérifier la
-   signature, lire l'événement, et plus tard reverser / rembourser).
+   `PasserellePaiement` : encaisser (`initier_paiement`, `verifier_statut`),
+   webhooks (`verifier_signature`, `lire_evenement`), séquestre
+   (`initier_reversement`, `verifier_reversement`, `rembourser`,
+   `verifier_remboursement`). Lever `ErreurPasserelle(..., incertaine=True)`
+   dès qu'on ne sait pas si un envoi d'argent a été exécuté.
 2. L'ajouter au dictionnaire `PASSERELLES` de `passerelles/__init__.py`.
 3. Ajouter ses variables à `settings/base.py`, `.env.example`, `DEPLOIEMENT.md`.
 4. Tests unitaires sans réseau (`mock.patch` sur la méthode HTTP).
@@ -383,6 +439,7 @@ Ce qui est en place, et ce qu'il ne faut pas casser :
 
 | Date | Tâche | Résumé |
 |---|---|---|
+| 09/12/2026 | B2 — US-118, US-119 | Séquestre en ajout seul (blocage, libération, commission figée, reversement, remboursement), compte de reversement protégé par code SMS, fin automatique à 72 h, remboursement automatique des anomalies B1, `verifier_sequestre` et `cloturer_mouvement`. |
 | 09/12/2026 | Règle d'achat | Les comptes modérateur et administrateur ne peuvent plus passer de commande. |
 | 09/12/2026 | Sécurité | Carte plafonnée à 200 résultats, longueur minimale de `DJANGO_SECRET_KEY` en production, `ADMIN_URL` configurable, `.coverage` retiré du dépôt. |
 | 09/12/2026 | B1 — US-033 | App `paiements` : paiement MTN / Orange via Notch Pay, passerelle simulée, webhooks signés et idempotents, suivi du statut, échéance configurable. |
