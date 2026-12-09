@@ -207,6 +207,11 @@ components:
         images:
           type: array
           items: { type: string }
+          description: WebP 1600 px maximum, sans métadonnées (ni EXIF ni GPS).
+        vignettes:
+          type: array
+          items: { type: string }
+          description: Vignettes 400 px, même ordre que images (à utiliser dans les listes et la carte).
         vendeur_nom: { type: string }
         vendeur_note_moyenne: { type: number, format: float }
         nb_vues: { type: integer }

@@ -7,7 +7,7 @@ from django.utils.text import slugify
 from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
 
-from config.media import enregistrer_image
+from config.media import enregistrer_image_et_vignette
 
 from .models import Annonce, AnnonceImage, Categorie
 
@@ -108,10 +108,17 @@ class CategorieEcritureSerializer(serializers.ModelSerializer):
 class AnnonceImageSerializer(serializers.ModelSerializer):
     """Expose les URL des images dans l'ordre de publication choisi."""
 
+    url_vignette = serializers.SerializerMethodField()
+
     class Meta:
         model = AnnonceImage
-        fields = ("url", "ordre")
+        fields = ("url", "url_vignette", "ordre")
         read_only_fields = fields
+
+    @extend_schema_field(serializers.CharField())
+    def get_url_vignette(self, image):
+        """Vignette 400 px, ou l'image normale si elle n'en a pas (images anciennes)."""
+        return image.url_vignette or image.url
 
 
 class AnnonceSerializer(serializers.ModelSerializer):
@@ -140,6 +147,7 @@ class AnnonceSerializer(serializers.ModelSerializer):
         coerce_to_string=False,
     )
     images = serializers.SerializerMethodField()
+    vignettes = serializers.SerializerMethodField()
     vendeur_nom = serializers.CharField(source="vendeur.nom", read_only=True)
     vendeur_note_moyenne = serializers.DecimalField(
         source="vendeur.note_moyenne",
@@ -172,6 +180,7 @@ class AnnonceSerializer(serializers.ModelSerializer):
             "date_publication",
             "date_expiration",
             "images",
+            "vignettes",
             "vendeur_nom",
             "vendeur_note_moyenne",
         )
@@ -181,6 +190,11 @@ class AnnonceSerializer(serializers.ModelSerializer):
     def get_images(self, instance):
         """Conserve l'ordre défini lors de l'upload multipart."""
         return [image.url for image in instance.images.all()]
+
+    @extend_schema_field(serializers.ListField(child=serializers.CharField()))
+    def get_vignettes(self, instance):
+        """Vignettes 400 px, dans le même ordre que ``images`` (B8)."""
+        return [image.url_vignette or image.url for image in instance.images.all()]
 
     @extend_schema_field(
         serializers.DictField(
@@ -332,10 +346,9 @@ class AnnonceCreationSerializer(serializers.ModelSerializer):
             **validated_data,
         )
         for ordre, image in enumerate(images):
+            url, url_vignette = enregistrer_image_et_vignette(image, f"annonces/{annonce.id}")
             AnnonceImage.objects.create(
-                annonce=annonce,
-                url=enregistrer_image(image, f"annonces/{annonce.id}"),
-                ordre=ordre,
+                annonce=annonce, url=url, url_vignette=url_vignette, ordre=ordre
             )
         return annonce
 
@@ -479,9 +492,10 @@ class AnnonceModificationSerializer(serializers.ModelSerializer):
             instance._prefetched_objects_cache.pop("images", None)
             prochain_ordre = instance.images.count()
             for ordre, image in enumerate(images_ajoutees, start=prochain_ordre):
+                url, url_vignette = enregistrer_image_et_vignette(
+                    image, f"annonces/{instance.id}"
+                )
                 AnnonceImage.objects.create(
-                    annonce=instance,
-                    url=enregistrer_image(image, f"annonces/{instance.id}"),
-                    ordre=ordre,
+                    annonce=instance, url=url, url_vignette=url_vignette, ordre=ordre
                 )
         return instance

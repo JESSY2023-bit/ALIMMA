@@ -90,7 +90,7 @@ backend/
 │   ├── throttling.py        # Quotas par IP réelle ou par utilisateur
 │   ├── network.py           # ip_client() : IP réelle derrière le proxy Render
 │   ├── middleware.py        # X-Request-ID ajouté à chaque requête et log
-│   ├── media.py             # Enregistrement des images (WebP, noms UUID)
+│   ├── media.py             # Images : 1600 px, vignette 400 px, WebP, sans EXIF/GPS
 │   └── money.py             # fcfa() : arrondi des montants à l'entier inférieur
 ├── apps/
 │   ├── accounts/            # Comptes, JWT, OTP SMS, profils, rôles
@@ -395,6 +395,7 @@ Ce qui est en place, et ce qu'il ne faut pas casser :
 | Argent | Registre du séquestre en ajout seul (trigger SQL), un seul envoi par ligne, contraintes uniques contre les doubles reversements, invariant vérifiable en production. |
 | Compte de reversement | Code SMS obligatoire (point d'entrée `verifier_second_facteur`, prêt pour US-107), SMS d'alerte, délai de 24 h avant versement, numéro toujours masqué dans l'API. |
 | Rôles | Les comptes `moderateur` et `administrateur` ne peuvent pas acheter (ils arbitrent les litiges) ; un modérateur ne tranche jamais un litige où il est partie. |
+| Images | `config/media.py` : 40 mégapixels maximum (bombes de décompression), orientation corrigée, réduction à 1600 px (800 px pour les profils, vignette 400 px pour les annonces), WebP qualité 80 **sans aucune métadonnée** (GPS, modèle d'appareil, XMP, ICC). Traité pendant la requête pour que l'original ne soit jamais stocké. |
 | Litiges | Entrée et sortie du statut `litige` réservées à l'app `litiges` ; photos du dossier réencodées en WebP (métadonnées retirées) ; dossier invisible (404) pour les tiers. |
 | Secrets | Jamais dans le dépôt : uniquement `backend/.env` (ignoré par Git) ou les variables Render. |
 | Production | `DEBUG=False`, HTTPS forcé, HSTS, cookies sécurisés, passerelle simulée interdite, `DJANGO_SECRET_KEY` d'au moins 32 caractères (démarrage refusé sinon), admin Django sur un chemin configurable (`ADMIN_URL`). |
@@ -501,6 +502,7 @@ Ce qui est en place, et ce qu'il ne faut pas casser :
 
 | Date | Tâche | Résumé |
 |---|---|---|
+| 10/12/2026 | B8 — US-109 | Images réduites à 1600 px (profils 800 px), vignettes 400 px exposées dans `vignettes` des annonces, WebP qualité 80, orientation corrigée, toutes les métadonnées retirées (dont le GPS), limite de 40 mégapixels. |
 | 10/12/2026 | B5 — US-040, US-053 | App `avis` (note après commande terminée, moyenne recalculée sous verrou, liste publique paginée) ; signalements d'annonces, de comptes et d'avis avec quota, file de modération et décisions masquer / suspendre / classer tracées. |
 | 09/12/2026 | B4 — US-123, US-124 | App `litiges` : ouverture par l'acheteur sous 72 h avec photos, réponse unique du vendeur sous 48 h, arbitrage vendeur / acheteur / partiel branché sur le séquestre (remboursement partiel), journal de modération, statut `litige` réservé à l'app. |
 | 09/12/2026 | Sécurité OTP | Le code OTP n'est plus copié dans la table `notifications` (contexte secret Redis) ; migration qui efface les codes déjà stockés. |

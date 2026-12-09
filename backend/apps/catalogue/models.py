@@ -180,6 +180,9 @@ class AnnonceImage(models.Model):
         related_name="images",
     )
     url = models.TextField()
+    # Vignette 400 px (B8) pour les listes ; vide pour les images plus
+    # anciennes : l'API renvoie alors l'image normale.
+    url_vignette = models.TextField(null=True, blank=True)
     ordre = models.SmallIntegerField(default=0)
 
     class Meta:

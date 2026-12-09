@@ -189,7 +189,8 @@ CREATE INDEX idx_annonces_localisation_gist ON annonces USING GIST (localisation
 CREATE TABLE annonce_images (
     id          BIGSERIAL PRIMARY KEY,
     annonce_id  BIGINT NOT NULL REFERENCES annonces(id) ON DELETE CASCADE,
-    url         TEXT NOT NULL,
+    url         TEXT NOT NULL,          -- WebP 1600 px max, sans métadonnées (B8)
+    url_vignette TEXT,                  -- WebP 400 px ; NULL pour les images d'avant B8
     ordre       SMALLINT DEFAULT 0
 );
 CREATE INDEX idx_annonce_images_annonce ON annonce_images(annonce_id);

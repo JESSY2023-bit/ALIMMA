@@ -7,7 +7,7 @@ from drf_spectacular.utils import extend_schema_serializer
 
 from .models import Parrainage, Utilisateur
 from .utils import TELEPHONE_ERROR_MESSAGE, normaliser_telephone
-from config.media import enregistrer_image
+from config.media import COTE_PROFIL, enregistrer_image
 
 
 class UtilisateurSerializer(serializers.ModelSerializer):
@@ -121,8 +121,9 @@ class ProfilUpdateSerializer(serializers.ModelSerializer):
         """Enregistre le fichier via le stockage configuré avant de mettre à jour le profil."""
         photo = validated_data.pop("photo", None)
         if photo is not None:
+            # Une photo de profil s'affiche petite : 800 px suffisent.
             validated_data["photo_url"] = enregistrer_image(
-                photo, f"profils/{instance.id}"
+                photo, f"profils/{instance.id}", COTE_PROFIL
             )
         return super().update(instance, validated_data)
 
