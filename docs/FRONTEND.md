@@ -1,0 +1,174 @@
+# ALIMMA — Guide du frontend
+
+> Document de référence pour comprendre, lancer et faire évoluer le frontend
+> React d'ALIMMA. **Il est mis à jour à chaque modification du frontend** :
+> une PR qui change un comportement décrit ici doit aussi modifier ce fichier.
+>
+> Dernière mise à jour : 10/12/2026 — correctifs de front1 (lot 1).
+
+## Sommaire
+
+1. [Vue d'ensemble](#1-vue-densemble)
+2. [Démarrer en local](#2-démarrer-en-local)
+3. [Organisation du code](#3-organisation-du-code)
+4. [Conventions de code](#4-conventions-de-code)
+5. [Sécurité](#5-sécurité)
+6. [Tests et qualité](#6-tests-et-qualité)
+7. [Contribuer](#7-contribuer)
+8. [Documents liés](#8-documents-liés)
+9. [Journal des évolutions](#9-journal-des-évolutions)
+
+---
+
+## 1. Vue d'ensemble
+
+Le frontend est l'application web de la marketplace (acheteurs, vendeurs,
+modérateurs, administrateurs). Il consomme l'API Django décrite dans
+`docs/openapi.yaml` et suit les maquettes MVP v2 (design system « D-0xx »).
+
+| Élément | Choix |
+|---|---|
+| Langage | JavaScript (ES modules), JSX |
+| Framework | React 19 + React Router 7 |
+| Données serveur | TanStack Query 5 (cache, requêtes, mutations) |
+| Formulaires | react-hook-form + zod |
+| Appels HTTP | axios (`src/services/api.js`) |
+| Styles | CSS du design system (`src/index.css`, jetons `--violet-*`, `--or-*`) + Tailwind 4 |
+| Outillage | Vite 8, ESLint 10, Vitest 4 + Testing Library |
+| Hébergement | Vercel (frontend), Render (API) |
+
+> Le cahier des charges cite Redux Toolkit : le code utilise TanStack Query pour
+> l'état serveur et un contexte React pour la session. Il n'y a pas d'état
+> global client qui justifierait Redux à ce stade.
+
+## 2. Démarrer en local
+
+### Avec Docker (tout le projet)
+
+Voir `docs/BACKEND.md` §2 : `docker compose … up` démarre aussi le service
+`frontend` (port 5173), qui relaie `/v1` vers le service `backend`.
+
+### Sans Docker (frontend seul)
+
+```bash
+cd frontend
+cp .env.example .env.local      # adaptez VITE_API_PROXY_TARGET si besoin
+npm ci
+npm run dev                     # http://localhost:5173
+```
+
+Le backend doit tourner sur `http://localhost:8000` (ou l'adresse indiquée
+dans `VITE_API_PROXY_TARGET`).
+
+### Variables d'environnement
+
+| Variable | Rôle | Exemple |
+|---|---|---|
+| `VITE_API_URL` | URL de base de l'API, utilisée par axios. | `/v1` en local, `https://alimma.onrender.com/v1` en production |
+| `VITE_API_PROXY_TARGET` | Cible du proxy Vite (dev uniquement) pour `/v1` et `/media`. | `http://localhost:8000` |
+
+Toute variable `VITE_*` est **lisible par n'importe quel visiteur** (elle est
+copiée dans le JavaScript livré) : n'y mettez jamais de secret.
+
+### Commandes
+
+| Commande | Effet |
+|---|---|
+| `npm run dev` | Serveur de développement avec rechargement à chaud. |
+| `npm run lint` | ESLint (0 erreur exigé). |
+| `npm test` | Tests Vitest (une fois). `npm run test:watch` pour le mode continu. |
+| `npm run check:imports` | Vérifie la casse exacte des imports (build Linux). |
+| `npm run build` | Build de production dans `dist/`. |
+
+## 3. Organisation du code
+
+```
+frontend/
+├── .env.example            # Variables VITE_* documentées
+├── scripts/
+│   └── check-import-case.mjs  # Contrôle de la casse des imports
+├── vite.config.js          # Plugins, proxy /v1 et /media, config des tests
+├── eslint.config.js
+└── src/
+    ├── main.jsx            # Point d'entrée : QueryClient, AuthProvider, App
+    ├── App.jsx             # Toutes les routes
+    ├── config/             # Constantes : rôles, navigation, back-office
+    ├── contexts/           # AuthContext (session courante)
+    ├── services/           # Appels HTTP, un fichier par domaine de l'API
+    ├── hooks/              # Hooks TanStack Query qui enveloppent les services
+    ├── schemas/            # Schémas zod des formulaires et des réponses
+    ├── pages/              # Un écran = une page (pages/admin pour le back-office)
+    ├── layouts/            # Cadres de page (site, authentification, tunnel, admin)
+    ├── components/         # ui/ (design system), layout/, annonce/, admin/…
+    ├── utils/              # Formatage (FCFA, dates, téléphone), erreurs d'API
+    ├── styles/             # CSS spécifiques (tunnel, back-office)
+    └── test/               # Préparation des tests et tests transverses
+```
+
+Chaîne d'un appel : **page** → **hook** (`useQuery` / `useMutation`) →
+**service** (fonction qui appelle `api`) → **`api.js`** (axios, jeton,
+rafraîchissement). Une page n'appelle jamais `api` directement.
+
+## 4. Conventions de code
+
+- **Langue** : interface, commentaires et messages en **français**.
+- **Commentaires** : simples ; ils expliquent **pourquoi** (règle métier,
+  piège évité), pas ce que la ligne dit déjà. Pas de code laissé en
+  commentaire : Git garde l'historique.
+- **Noms de champs** : ceux de `docs/openapi.yaml`, tels quels (`montant_total`,
+  `mode_remise`…). Pas de renommage côté front sans raison.
+- **Montants** : entiers en FCFA, affichés avec `formatFcfa()` (espace
+  insécable, « FCFA » après le montant).
+- **Imports** : la casse du chemin doit être celle du fichier (contrôlé par un
+  test).
+- **Pas de `console.log`** (règle ESLint) : seuls `console.warn` et
+  `console.error` sont permis.
+
+## 5. Sécurité
+
+| Sujet | Mesure |
+|---|---|
+| Secrets | Aucun secret dans le frontend : tout ce qui est livré au navigateur est public. Les variables `VITE_*` ne contiennent que des URL. |
+| Jetons JWT | Stockés dans `localStorage` (`access_token`, `refresh_token`) et envoyés en `Authorization: Bearer`. Voir la limite ci-dessous. |
+| Rafraîchissement | Sur un 401, `api.js` appelle `/auth/refresh` une seule fois (file d'attente des requêtes concurrentes) ; en cas d'échec, les jetons sont effacés. |
+| XSS | React échappe tout texte affiché. **Interdit** : `dangerouslySetInnerHTML` avec une donnée venant de l'API ou d'un utilisateur. Les URL d'images passent par `fixImageUrl()`. |
+| Données personnelles | Aucune donnée saisie (mot de passe, téléphone, code) n'est écrite dans la console. |
+
+**Limite connue (jetons dans `localStorage`)** : un script injecté (XSS) pourrait
+lire les jetons. La parade complète est un refresh token en cookie `HttpOnly`,
+qui demande une évolution du backend : elle est notée pour l'après-MVP.
+En attendant, la défense repose sur l'absence de XSS (règles ci-dessus) et sur
+la durée courte de l'access token (30 min).
+
+## 6. Tests et qualité
+
+- **Vitest + Testing Library**, environnement `jsdom`. Préparation commune :
+  `src/test/setup.js` (matchers DOM, nettoyage du stockage entre deux tests).
+- Un fichier de test à côté du code testé (`phone.js` → `phone.test.js`), ou
+  dans `src/test/` pour les tests transverses.
+- Aucun test n'appelle le vrai backend : on simule axios ou les services.
+- La CI GitHub (`.github/workflows/ci-frontend.yml`) lance `npm run lint`,
+  `npm test` et `npm run build` sous Linux.
+
+## 7. Contribuer
+
+1. Partez de la branche de travail du frontend (aujourd'hui `front-update`).
+2. Lisez ce guide, puis les fichiers concernés. Réutilisez les composants de
+   `components/ui` et les utilitaires de `utils/`.
+3. Un nouvel appel d'API = une fonction dans `services/`, un hook dans
+   `hooks/`, les noms de champs d'`openapi.yaml`.
+4. Avant de pousser : `npm run lint`, `npm test`, `npm run build`.
+5. Mettez à jour ce guide (section concernée + journal) dans le même commit.
+
+## 8. Documents liés
+
+- `docs/BACKEND.md` — guide du backend (flux métier, sécurité).
+- `docs/openapi.yaml` (branche `backend-update`) — contrat d'API.
+- `docs/AUTHENTIFICATION.md` — JWT, OTP, mot de passe oublié.
+- Maquettes MVP v2 (PDF « ALIMMA_Maquettes_MVP_v2 ») — écrans D-0xx.
+
+## 9. Journal des évolutions
+
+| Date | Tâche | Résumé |
+|---|---|---|
+| 10/12/2026 | Lot 1 — correctifs front1 | URL de l'API dans `VITE_API_URL` ; suppression du code mort commenté et d'un fichier contenant un mot de passe ; `console.log` exposant les saisies retirés ; ESLint sans erreur ; Vitest + Testing Library ; test de casse des imports ; page d'accueil par rôle centralisée (`config/roles.js`). |

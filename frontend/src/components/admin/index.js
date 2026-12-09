@@ -1,4 +1,3 @@
-// import { PageHeader, Drawer, … } from "../../components/admin";
 export { default as PageHeader, DemoBadge } from "./PageHeader";
 export { default as DataState, SkeletonRows } from "./DataState";
 export { default as Drawer } from "./Drawer";

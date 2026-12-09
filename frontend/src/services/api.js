@@ -1,13 +1,11 @@
 // src/services/api.js
 import axios from 'axios';
 
-const API_BASE_URL = 'https://alimma.onrender.com/v1';
+// URL de l'API lue dans l'environnement Vite (voir .env.example).
+// En local, « /v1 » passe par le proxy de Vite vers Django ; en production,
+// Vercel fournit l'URL complète (ex. https://alimma.onrender.com/v1).
+export const API_BASE_URL = import.meta.env.VITE_API_URL || '/v1';
 
-// export const api = axios.create({
-//   baseURL: API_BASE_URL,
-//   headers: { 'Content-Type': 'application/json' },
-//   timeout: 15000,
-// });
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
@@ -30,16 +28,6 @@ export const clearTokens = () => {
   localStorage.removeItem('refresh_token');
 };
 
-// ============================================================
-// INTERCEPTEUR DE REQ Ajout automatique du JWT
-// api.interceptors.request.use(
-//   (config) => {
-//     const token = getAccessToken();
-//     if (token) config.headers.Authorization = `Bearer ${token}`;
-//     return config;
-//   },
-//   (error) => Promise.reject(error)
-// );
 
 // ... reste du code ...
 api.interceptors.request.use(

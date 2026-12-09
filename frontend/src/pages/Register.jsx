@@ -32,7 +32,6 @@ export default function Register() {
   const isOk = (name) => Boolean(touchedFields[name] && !errors[name] && watch(name));
 
   const onSubmit = (data) => {
-    console.log("✅ onSubmit appelé, data =", data);  // ← diagnostic temporaire
     setBanner(null);
     const payload = {
       nom: data.nom.trim(),
