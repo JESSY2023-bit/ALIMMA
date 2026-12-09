@@ -194,7 +194,15 @@ components:
             longitude: { type: number, format: float }
         statut:
           type: string
-          enum: [en_attente_moderation, active, en_pause, rejetee, vendue, expiree]
+          enum: [en_attente_moderation, active, reservee, en_pause, rejetee, vendue, expiree]
+          description: >-
+            ``reservee`` : plus aucun exemplaire disponible, des commandes sont en cours.
+            L'annonce revient ``active`` si une commande est annulée ou si le vendeur
+            réapprovisionne ; elle devient ``vendue`` quand la dernière commande se termine.
+        quantite_disponible:
+          type: integer
+          minimum: 0
+          description: Exemplaires encore achetables. Chaque commande en engage un.
         images:
           type: array
           items: { type: string }
@@ -261,6 +269,12 @@ components:
             prix_depart: { type: number }
             pas_enchere: { type: number }
             date_limite: { type: string, format: date-time }
+        quantite_disponible:
+          type: integer
+          minimum: 1
+          maximum: 9999
+          default: 1
+          description: Nombre d'exemplaires identiques mis en vente.
         images:
           type: array
           minItems: 1
@@ -281,6 +295,14 @@ components:
         longitude: { type: number, nullable: true }
         etat: { type: string, enum: [neuf, occasion] }
         type_vente: { type: string, enum: [fixe, enchere] }
+        quantite_disponible:
+          type: integer
+          minimum: 1
+          maximum: 9999
+          description: >-
+            Nouveau stock disponible (hors exemplaires déjà engagés dans des commandes).
+            Réapprovisionner une annonce ``reservee`` la remet ``active`` ; ne déclenche
+            pas de nouvelle modération.
         images_ajoutees:
           type: array
           maxItems: 8

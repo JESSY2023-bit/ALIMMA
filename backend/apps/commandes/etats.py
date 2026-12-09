@@ -50,6 +50,13 @@ TRANSITIONS_AUTORISEES = {
 }
 
 
+STATUTS_CLOS = {
+    Commande.Statut.TERMINEE,
+    Commande.Statut.ANNULEE,
+    Commande.Statut.REMBOURSEE,
+}
+
+
 def _role_transition(commande, acteur):
     """Identifie le rôle métier de l'acteur pour une commande verrouillée."""
     if acteur is None:
@@ -96,15 +103,26 @@ def transitionner(commande, cible, acteur, motif=None):
             motif=motif or None,
         )
 
-        # L'article est réservé à partir de sa création. Une annulation ou un
-        # remboursement le remet en vente ; seule la commande terminée le vend.
+        # La création de commande a engagé un exemplaire. Une annulation ou un
+        # remboursement le rend au stock et remet en vente une annonce réservée.
+        # L'annonce n'est vendue que lorsque plus aucun exemplaire ne reste et
+        # qu'aucune autre commande n'est en cours.
+        annonce = commande.annonce
         if cible in {Commande.Statut.ANNULEE, Commande.Statut.REMBOURSEE}:
-            if commande.annonce.statut == Annonce.Statut.RESERVEE:
-                commande.annonce.statut = Annonce.Statut.ACTIVE
-                commande.annonce.save(update_fields=["statut", "updated_at"])
-        elif cible == Commande.Statut.TERMINEE:
-            commande.annonce.statut = Annonce.Statut.VENDUE
-            commande.annonce.save(update_fields=["statut", "updated_at"])
+            annonce.quantite_disponible += 1
+            if annonce.statut == Annonce.Statut.RESERVEE:
+                annonce.statut = Annonce.Statut.ACTIVE
+            annonce.save(update_fields=["quantite_disponible", "statut", "updated_at"])
+        elif cible == Commande.Statut.TERMINEE and annonce.quantite_disponible == 0:
+            commandes_en_cours = (
+                Commande.objects.filter(annonce_id=annonce.id)
+                .exclude(pk=commande.pk)
+                .exclude(statut__in=STATUTS_CLOS)
+                .exists()
+            )
+            if not commandes_en_cours:
+                annonce.statut = Annonce.Statut.VENDUE
+                annonce.save(update_fields=["statut", "updated_at"])
 
         contexte = {"commande_id": commande.id, "statut": cible}
         for utilisateur in (commande.acheteur, commande.vendeur):

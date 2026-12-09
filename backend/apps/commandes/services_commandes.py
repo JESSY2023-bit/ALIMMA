@@ -76,13 +76,13 @@ def creer_commande(*, acheteur, donnees):
         except Annonce.DoesNotExist as exc:
             raise NotFound("Cette annonce n'existe pas.") from exc
 
-        if annonce.statut != Annonce.Statut.ACTIVE:
+        if annonce.statut != Annonce.Statut.ACTIVE or annonce.quantite_disponible < 1:
             raise ConflitCommande()
         if annonce.vendeur_id == acheteur.id:
             raise ValidationError("Vous ne pouvez pas commander votre propre annonce.")
 
-        # Une annonce est un objet unique : quantité et multiplication du prix
-        # sont volontairement absentes du flux d'achat direct.
+        # Une commande porte toujours sur un seul exemplaire : le stock de
+        # l'annonce baisse d'une unité, sans multiplication du prix.
         montant_produit = fcfa(annonce.prix)
         montant_reduction, code_promo, message = _appliquer_promotion(
             donnees.get("code_promo"), annonce.vendeur, montant_produit
@@ -121,7 +121,11 @@ def creer_commande(*, acheteur, donnees):
         )
         Livraison.objects.create(commande=commande, qr_code=_generer_qr_code())
 
-        annonce.statut = Annonce.Statut.RESERVEE
-        annonce.save(update_fields=["statut", "updated_at"])
+        # Chaque commande engage un exemplaire. Le dernier exemplaire retire
+        # l'annonce du catalogue jusqu'à l'issue des commandes en cours.
+        annonce.quantite_disponible -= 1
+        if annonce.quantite_disponible == 0:
+            annonce.statut = Annonce.Statut.RESERVEE
+        annonce.save(update_fields=["quantite_disponible", "statut", "updated_at"])
 
     return commande, message

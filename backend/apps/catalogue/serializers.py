@@ -2,6 +2,7 @@
 from decimal import Decimal
 
 from django.conf import settings
+from django.db import transaction
 from django.utils.text import slugify
 from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
@@ -9,6 +10,9 @@ from rest_framework import serializers
 from config.media import enregistrer_image
 
 from .models import Annonce, AnnonceImage, Categorie
+
+# Plafond de stock déclarable sur une annonce, pour borner les erreurs de saisie.
+QUANTITE_MAX = 9999
 
 
 @extend_schema_serializer(component_name="CategorieResume")
@@ -163,6 +167,7 @@ class AnnonceSerializer(serializers.ModelSerializer):
             "longitude",
             "localisation",
             "statut",
+            "quantite_disponible",
             "nb_vues",
             "date_publication",
             "date_expiration",
@@ -265,6 +270,7 @@ class AnnonceCreationSerializer(serializers.ModelSerializer):
             "longitude",
             "etat",
             "type_vente",
+            "quantite_disponible",
             "images",
         )
         extra_kwargs = {
@@ -272,6 +278,11 @@ class AnnonceCreationSerializer(serializers.ModelSerializer):
             "latitude": {"required": False, "allow_null": True},
             "longitude": {"required": False, "allow_null": True},
             "prix": {"min_value": Decimal("0")},
+            "quantite_disponible": {
+                "required": False,
+                "min_value": 1,
+                "max_value": QUANTITE_MAX,
+            },
         }
 
     def validate_images(self, images):
@@ -361,6 +372,7 @@ class AnnonceModificationSerializer(serializers.ModelSerializer):
             "longitude",
             "etat",
             "type_vente",
+            "quantite_disponible",
             "images_ajoutees",
             "images_supprimees",
         )
@@ -369,6 +381,11 @@ class AnnonceModificationSerializer(serializers.ModelSerializer):
             "latitude": {"allow_null": True, "required": False},
             "longitude": {"allow_null": True, "required": False},
             "prix": {"min_value": Decimal("0"), "required": False},
+            "quantite_disponible": {
+                "required": False,
+                "min_value": 1,
+                "max_value": QUANTITE_MAX,
+            },
         }
 
     def validate_images_ajoutees(self, images):
@@ -424,30 +441,47 @@ class AnnonceModificationSerializer(serializers.ModelSerializer):
             if champ in validated_data and validated_data[champ] != getattr(instance, champ):
                 substantielle = True
 
-        for champ, valeur in validated_data.items():
-            setattr(instance, champ, valeur)
+        with transaction.atomic():
+            # Une commande concurrente peut avoir consommé un exemplaire ou
+            # réservé l'annonce depuis sa lecture par la vue : on repart de
+            # l'état verrouillé pour ne jamais écraser ces deux champs.
+            verrou = Annonce.objects.select_for_update().only(
+                "statut", "quantite_disponible"
+            ).get(pk=instance.pk)
+            instance.statut = verrou.statut
+            instance.quantite_disponible = verrou.quantite_disponible
 
-        if "latitude" in validated_data or "longitude" in validated_data:
-            if instance.latitude is None:
-                instance.localisation = None
-            else:
-                instance.localisation = (
-                    f"SRID=4326;POINT({instance.longitude} {instance.latitude})"
+            for champ, valeur in validated_data.items():
+                setattr(instance, champ, valeur)
+
+            if "latitude" in validated_data or "longitude" in validated_data:
+                if instance.latitude is None:
+                    instance.localisation = None
+                else:
+                    instance.localisation = (
+                        f"SRID=4326;POINT({instance.longitude} {instance.latitude})"
+                    )
+            # Un réapprovisionnement remet en vente une annonce dont le
+            # dernier exemplaire était engagé dans une commande en cours.
+            if (
+                "quantite_disponible" in validated_data
+                and instance.statut == Annonce.Statut.RESERVEE
+            ):
+                instance.statut = Annonce.Statut.ACTIVE
+            if substantielle and instance.statut == Annonce.Statut.ACTIVE:
+                instance.statut = Annonce.Statut.EN_ATTENTE_MODERATION
+            instance.save()
+
+            if images_supprimees:
+                instance.images.filter(id__in=images_supprimees).delete()
+            # ``instance`` a été préchargée par la vue. On évite que son cache de
+            # relation conserve les images déjà supprimées pour le prochain ordre.
+            instance._prefetched_objects_cache.pop("images", None)
+            prochain_ordre = instance.images.count()
+            for ordre, image in enumerate(images_ajoutees, start=prochain_ordre):
+                AnnonceImage.objects.create(
+                    annonce=instance,
+                    url=enregistrer_image(image, f"annonces/{instance.id}"),
+                    ordre=ordre,
                 )
-        if substantielle and instance.statut == Annonce.Statut.ACTIVE:
-            instance.statut = Annonce.Statut.EN_ATTENTE_MODERATION
-        instance.save()
-
-        if images_supprimees:
-            instance.images.filter(id__in=images_supprimees).delete()
-        # ``instance`` a été préchargée par la vue. On évite que son cache de
-        # relation conserve les images déjà supprimées pour le prochain ordre.
-        instance._prefetched_objects_cache.pop("images", None)
-        prochain_ordre = instance.images.count()
-        for ordre, image in enumerate(images_ajoutees, start=prochain_ordre):
-            AnnonceImage.objects.create(
-                annonce=instance,
-                url=enregistrer_image(image, f"annonces/{instance.id}"),
-                ordre=ordre,
-            )
         return instance

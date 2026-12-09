@@ -167,6 +167,10 @@ CREATE TABLE annonces (
     longitude           DECIMAL(9,6),
     localisation        GEOGRAPHY(POINT,4326),
     statut              statut_annonce NOT NULL DEFAULT 'en_attente_moderation',
+    -- Exemplaires encore achetables ; à 0 l'annonce passe « reservee ».
+    quantite_disponible INTEGER NOT NULL DEFAULT 1
+                        CONSTRAINT annonces_quantite_disponible_positive
+                        CHECK (quantite_disponible >= 0),
     nb_vues             INTEGER DEFAULT 0,
     date_publication    TIMESTAMPTZ,
     date_expiration     TIMESTAMPTZ,

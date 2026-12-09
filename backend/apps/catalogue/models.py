@@ -130,6 +130,9 @@ class Annonce(models.Model):
         choices=Statut.choices,
         default=Statut.EN_ATTENTE_MODERATION,
     )
+    # Exemplaires encore achetables. Une commande en retire un, une annulation
+    # le rend ; à zéro, l'annonce est réservée jusqu'à l'issue des commandes.
+    quantite_disponible = models.IntegerField(default=1, db_default=1)
     nb_vues = models.IntegerField(default=0)
     date_publication = models.DateTimeField(null=True, blank=True)
     date_expiration = models.DateTimeField(null=True, blank=True)
@@ -142,7 +145,11 @@ class Annonce(models.Model):
             models.CheckConstraint(
                 condition=models.Q(prix__gte=Decimal("0")),
                 name="annonces_prix_positif",
-            )
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantite_disponible__gte=0),
+                name="annonces_quantite_disponible_positive",
+            ),
         ]
         indexes = [
             models.Index(fields=["vendeur"], name="idx_annonces_vendeur"),
