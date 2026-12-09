@@ -9,7 +9,9 @@ expire.
 L'inscription crée un compte sans JWT et renvoie `otp_requis=true`. Le frontend
 doit appeler `POST /v1/auth/verify-otp` avec `{telephone, code}`, puis inviter
 l'utilisateur à se connecter. Les codes sont valables cinq minutes et ne sont
-jamais stockés en clair.
+jamais stockés en clair : Redis ne garde que leur empreinte SHA-256 pour la
+vérification, et le texte du SMS transite par un contexte secret Redis effacé
+après l'envoi (la table `notifications` ne contient jamais le code).
 
 Les comptes existants avant cette migration sont marqués
 `telephone_verifie=true` afin de ne pas les bloquer rétroactivement. Les routes

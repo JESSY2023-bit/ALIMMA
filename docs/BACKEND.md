@@ -208,6 +208,9 @@ Dans chaque app, on retrouve la même répartition :
 
 - `notifier(utilisateur, gabarit, contexte, canaux)` crée des `Notification` et
   met l'envoi en file RQ (3 tentatives, coût enregistré).
+- **Donnée secrète** (code OTP…) : la passer dans `contexte_secret=`, jamais
+  dans `contexte`. Elle reste dans Redis le temps de l'envoi puis est
+  effacée ; la base ne garde que `champs_secrets: [...]` pour l'audit.
 - Fournisseur SMS `console` en dev (rien n'est envoyé), `http` en production.
 - Gabarits courts FR / EN selon la langue de l'utilisateur.
 
@@ -328,7 +331,7 @@ Ce qui est en place, et ce qu'il ne faut pas casser :
 | Accès | JWT obligatoire par défaut ; une route publique déclare `AllowAny` **explicitement** dans le code. |
 | Données d'autrui | Une ressource non visible renvoie **404** (et non 403), pour ne pas révéler son existence. |
 | Concurrence | Tout changement d'un état partagé (stock, statut, paiement) se fait dans `transaction.atomic()` avec `select_for_update()`. |
-| Mots de passe | bcrypt ; OTP hachés dans Redis ; refresh tokens blacklistés à la déconnexion et à la réinitialisation. |
+| Mots de passe | bcrypt ; OTP hachés dans Redis et jamais écrits en base (contexte secret des notifications) ; refresh tokens blacklistés à la déconnexion et à la réinitialisation. |
 | Abus | Quotas DRF par IP réelle (`NUM_PROXIES`) ou par compte : inscription, login, OTP, publication, paiement. |
 | Webhooks | Signature HMAC vérifiée en temps constant, état relu auprès de la passerelle, journal d'audit. |
 | Argent | Registre du séquestre en ajout seul (trigger SQL), un seul envoi par ligne, contraintes uniques contre les doubles reversements, invariant vérifiable en production. |
@@ -439,6 +442,7 @@ Ce qui est en place, et ce qu'il ne faut pas casser :
 
 | Date | Tâche | Résumé |
 |---|---|---|
+| 09/12/2026 | Sécurité OTP | Le code OTP n'est plus copié dans la table `notifications` (contexte secret Redis) ; migration qui efface les codes déjà stockés. |
 | 09/12/2026 | B2 — US-118, US-119 | Séquestre en ajout seul (blocage, libération, commission figée, reversement, remboursement), compte de reversement protégé par code SMS, fin automatique à 72 h, remboursement automatique des anomalies B1, `verifier_sequestre` et `cloturer_mouvement`. |
 | 09/12/2026 | Règle d'achat | Les comptes modérateur et administrateur ne peuvent plus passer de commande. |
 | 09/12/2026 | Sécurité | Carte plafonnée à 200 résultats, longueur minimale de `DJANGO_SECRET_KEY` en production, `ADMIN_URL` configurable, `.coverage` retiré du dépôt. |

@@ -37,11 +37,15 @@ class OtpService:
             {"hash": cls._empreinte(code), "essais": 0},
             timeout=cls.DUREES[objectif],
         )
+        # Le code passe en contexte SECRET : il n'est jamais écrit dans la
+        # table notifications, seulement dans Redis le temps de l'envoi.
         notifier(
             utilisateur,
             "otp",
-            {"code": code, "duree_minutes": cls.DUREES[objectif] // 60},
+            {"duree_minutes": cls.DUREES[objectif] // 60},
             canaux=("sms",),
+            contexte_secret={"code": code},
+            duree_secret=cls.DUREES[objectif],
         )
 
     @classmethod
