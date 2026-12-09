@@ -22,6 +22,7 @@ from .serializers import (
 )
 from .etats import transitionner
 from .models import Commande, HistoriqueStatutCommande
+from .permissions import PeutAcheter
 from .services_commandes import creer_commande
 from .services import construire_panier, enregistrer_contenu, lire_contenu
 
@@ -146,9 +147,9 @@ class CommandesView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get_permissions(self):
-        """Réserve l'achat à un compte dont le téléphone est vérifié."""
+        """Réserve l'achat à un compte vérifié qui n'est pas un compte de gestion."""
         if self.request.method == "POST":
-            return [IsAuthenticated(), TelephoneVerifie()]
+            return [IsAuthenticated(), TelephoneVerifie(), PeutAcheter()]
         return [IsAuthenticated()]
 
     @extend_schema(

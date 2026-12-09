@@ -1133,6 +1133,9 @@ paths:
     post:
       tags: [Panier & Commandes]
       summary: Passer une commande d'achat direct
+      description: >-
+        Réservé aux comptes au téléphone vérifié. Les comptes moderateur et
+        administrateur ne peuvent pas acheter (403 STAFF_CANNOT_ORDER).
       requestBody:
         required: true
         content:

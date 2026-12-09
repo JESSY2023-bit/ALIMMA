@@ -156,6 +156,9 @@ Dans chaque app, on retrouve la même répartition :
 
 ### commandes — achat direct
 
+- **Qui peut acheter** : tout compte au téléphone vérifié, **sauf** les rôles
+  `moderateur` et `administrateur` (403 `STAFF_CANNOT_ORDER`) : ils arbitrent
+  les litiges et voient toutes les commandes, ils ne doivent pas être juge et partie.
 - **Achat direct** : 1 commande = 1 annonce = 1 vendeur = 1 exemplaire. Le
   panier Redis existe encore mais est **gelé** (hors MVP).
 - `Commande`, `HistoriqueStatutCommande` (trace immuable), `Paiement` (un par
@@ -380,6 +383,7 @@ Ce qui est en place, et ce qu'il ne faut pas casser :
 
 | Date | Tâche | Résumé |
 |---|---|---|
+| 09/12/2026 | Règle d'achat | Les comptes modérateur et administrateur ne peuvent plus passer de commande. |
 | 09/12/2026 | Sécurité | Carte plafonnée à 200 résultats, longueur minimale de `DJANGO_SECRET_KEY` en production, `ADMIN_URL` configurable, `.coverage` retiré du dépôt. |
 | 09/12/2026 | B1 — US-033 | App `paiements` : paiement MTN / Orange via Notch Pay, passerelle simulée, webhooks signés et idempotents, suivi du statut, échéance configurable. |
 | 09/12/2026 | Stock | `Annonce.quantite_disponible` : une commande engage un exemplaire ; réservée au dernier, vendue quand tout est terminé. |
