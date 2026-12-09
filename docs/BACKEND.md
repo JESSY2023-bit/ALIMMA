@@ -1,0 +1,386 @@
+# ALIMMA — Guide du backend
+
+> Document de référence pour comprendre, lancer et faire évoluer le backend
+> Django d'ALIMMA. **Il est mis à jour à chaque modification du backend** :
+> une PR qui change un comportement décrit ici doit aussi modifier ce fichier.
+>
+> Dernière mise à jour : 09/12/2026 — stock par annonce, paiement Mobile Money (B1).
+
+## Sommaire
+
+1. [Vue d'ensemble](#1-vue-densemble)
+2. [Démarrer en local](#2-démarrer-en-local)
+3. [Organisation du code](#3-organisation-du-code)
+4. [Les applications métier](#4-les-applications-métier)
+5. [Flux métier principaux](#5-flux-métier-principaux)
+6. [Sécurité](#6-sécurité)
+7. [Conventions de code](#7-conventions-de-code)
+8. [Tests et qualité](#8-tests-et-qualité)
+9. [Contribuer : règles pour toute personne qui touche au backend](#9-contribuer--règles-pour-toute-personne-qui-touche-au-backend)
+10. [Recettes pas à pas](#10-recettes-pas-à-pas)
+11. [Documents liés](#11-documents-liés)
+12. [Journal des évolutions](#12-journal-des-évolutions)
+
+---
+
+## 1. Vue d'ensemble
+
+ALIMMA est une marketplace C2C camerounaise dont la promesse est **« acheter en
+confiance »** : paiement protégé, litige arbitré, vendeur vérifié.
+
+| Élément | Choix |
+|---|---|
+| Langage | Python 3.12 |
+| Framework | Django 5.1 + Django REST Framework 3.15 |
+| Authentification | JWT (simplejwt) : access 30 min, refresh 7 jours avec rotation |
+| Base de données | PostgreSQL 16 + PostGIS (carte) + pg_trgm (recherche floue) |
+| Cache, quotas, panier | Redis |
+| Tâches de fond | RQ (django-rq) + rq-scheduler, sur le même Redis (base 2) |
+| Documentation API | drf-spectacular → `/v1/docs/` (Swagger) et `/v1/redoc/` |
+| Médias | Disque local en dev, Cloudflare R2 / S3 en production |
+| Paiement | Notch Pay (MTN MoMo, Orange Money), passerelle simulée en dev |
+| Hébergement | Render (API + workers), Neon (PostgreSQL), Vercel (frontend) |
+
+Toutes les routes de l'API sont sous **`/v1/`**. Les montants sont des
+**entiers en FCFA** (pas de centimes). Le fuseau est **Africa/Douala**.
+
+## 2. Démarrer en local
+
+### Avec Docker (recommandé)
+
+```bash
+cp infra/.env.example infra/.env
+cp backend/.env.example backend/.env      # puis adaptez les valeurs
+docker compose --env-file infra/.env -f infra/docker-compose.yml up -d --build
+docker compose --env-file infra/.env -f infra/docker-compose.yml exec backend python manage.py migrate
+```
+
+Services démarrés : `postgres` (PostGIS, port hôte 5433), `redis`, `backend`
+(port 8000), `worker` (tâches RQ), `scheduler` (tâches planifiées), `frontend`.
+
+- API : http://localhost:8000/v1/
+- Swagger : http://localhost:8000/v1/docs/
+- Admin Django : http://localhost:8000/admin/
+
+Créer le premier administrateur : voir `DEPLOIEMENT.md`, section « Créer le
+premier administrateur ».
+
+### Lancer les tests comme la CI
+
+```bash
+cd backend
+flake8
+python manage.py makemigrations --check --dry-run
+pytest --cov=apps --cov-fail-under=70
+```
+
+Les tests ont besoin d'un PostgreSQL **avec PostGIS** et d'un Redis (variables
+`POSTGRES_*` et `REDIS_URL`). Le plus simple est d'utiliser les services du
+`docker-compose`.
+
+## 3. Organisation du code
+
+```
+backend/
+├── config/                  # Configuration transverse du projet
+│   ├── settings/            # base.py (commun), dev.py, prod.py
+│   ├── urls.py              # /admin, /v1/schema, /v1/docs, /v1/redoc, /v1/
+│   ├── api_urls.py          # Inclusion des routes de chaque app sous /v1/
+│   ├── exceptions.py        # Format d'erreur public {code, message}
+│   ├── throttling.py        # Quotas par IP réelle ou par utilisateur
+│   ├── network.py           # ip_client() : IP réelle derrière le proxy Render
+│   ├── middleware.py        # X-Request-ID ajouté à chaque requête et log
+│   ├── media.py             # Enregistrement des images (WebP, noms UUID)
+│   └── money.py             # fcfa() : arrondi des montants à l'entier inférieur
+├── apps/
+│   ├── accounts/            # Comptes, JWT, OTP SMS, profils, rôles
+│   ├── catalogue/           # Catégories, annonces, images, recherche, carte
+│   ├── commandes/           # Panier (gelé), commandes, cycle d'états, livraison
+│   ├── paiements/           # Paiement Mobile Money : passerelles, webhooks
+│   ├── moderation/          # File de modération des annonces
+│   ├── administration/      # Gestion des utilisateurs, catégories, outils
+│   └── notifications/       # SMS / e-mails asynchrones (RQ)
+├── requirements/            # base.txt, dev.txt, prod.txt
+└── conftest.py              # Fixtures pytest communes (vidage du cache)
+docs/
+├── BACKEND.md               # Ce guide
+├── schema.sql               # Schéma SQL de référence (à jour à chaque migration)
+├── openapi.yaml             # Contrat d'API de référence
+├── AUTHENTIFICATION.md      # JWT, OTP, mot de passe oublié
+├── DEPLOIEMENT.md           # Variables, Docker, Render, Neon, R2, Notch Pay
+├── CI_CD_SETUP.md           # GitHub Actions, hooks Render / Vercel
+└── PERFORMANCE_RECHERCHE.md # Index et performances de la recherche
+```
+
+Dans chaque app, on retrouve la même répartition :
+
+| Fichier | Rôle |
+|---|---|
+| `models.py` | Tables. Les noms SQL (`db_table`) suivent `docs/schema.sql`. |
+| `serializers.py` | Validation des entrées et format des réponses JSON. |
+| `views.py` | Vues **minces** : permissions, validation, appel au service, réponse. |
+| `services*.py` / `etats.py` | **Logique métier**, transactions et verrous. |
+| `permissions.py` | Permissions DRF propres au domaine. |
+| `urls.py` | Routes de l'app (montées sous `/v1/`). |
+| `tests/` | Un fichier pytest par fonctionnalité. |
+| `management/commands/` | Commandes `python manage.py …` (tâches, migrations de données). |
+
+## 4. Les applications métier
+
+### accounts — comptes et authentification
+
+- Modèle `Utilisateur` (table `utilisateurs`), identifié par son **téléphone
+  +237**. Rôles : `utilisateur`, `vendeur_pro`, `livreur`, `moderateur`,
+  `administrateur`.
+- Routes : `auth/inscription`, `auth/login`, `auth/refresh`, `auth/logout`,
+  `auth/verify-otp`, `auth/renvoyer-otp`, `auth/mot-de-passe-oublie[/verifier|/reinitialiser]`,
+  `utilisateurs/moi`, `utilisateurs/moi/mot-de-passe`, `utilisateurs/{id}`.
+- **OTP** : code à 6 chiffres, stocké haché dans Redis, 3 essais, envoyé par
+  SMS via `notifications`. Tant que le numéro n'est pas vérifié, l'utilisateur
+  ne peut ni publier ni acheter (permission `TelephoneVerifie`,
+  code `PHONE_NOT_VERIFIED`).
+- Détails : `docs/AUTHENTIFICATION.md`.
+
+### catalogue — annonces
+
+- `Categorie` (arborescence parent/enfant), `Annonce`, `AnnonceImage` (1 à 8).
+- **Statuts d'une annonce** : `en_attente_moderation` → `active` (après
+  validation) ; `en_pause` (retirée par le vendeur) ; `reservee` (plus aucun
+  exemplaire disponible, commandes en cours) ; `vendue` ; `rejetee` ; `expiree`
+  (suppression logique).
+- **Stock** : `quantite_disponible` (défaut 1). Voir le flux 5.1.
+- Une modification du titre, de la description, du prix ou des images d'une
+  annonce active la renvoie en modération. Modifier le stock ne la renvoie pas.
+- Le catalogue public ne montre que les annonces `active`. La recherche utilise
+  pg_trgm, la carte utilise PostGIS (`annonces/carte`, rayon ≤ 100 km).
+
+### commandes — achat direct
+
+- **Achat direct** : 1 commande = 1 annonce = 1 vendeur = 1 exemplaire. Le
+  panier Redis existe encore mais est **gelé** (hors MVP).
+- `Commande`, `HistoriqueStatutCommande` (trace immuable), `Paiement` (un par
+  commande), `Livraison`, `CodePromo`, `ParametreSite`.
+- **Machine d'états** dans `apps/commandes/etats.py` : la table
+  `TRANSITIONS_AUTORISEES` liste qui (acheteur, vendeur, livreur, modérateur,
+  système) peut faire passer une commande d'un statut à un autre. **Toute**
+  modification de statut passe par `transitionner()` : verrou SQL, contrôle,
+  historique, effets sur l'annonce, notifications.
+- Échéances (`traiter_echeances_commandes`, toutes les 5 min) : commande non
+  payée après `PAIEMENT_EXPIRATION_MINUTES` (15 min par défaut) → annulée ;
+  vendeur muet après 24 h → annulée.
+
+### paiements — Mobile Money
+
+- `TentativePaiement` : chaque lancement (ou relance) d'un paiement, avec sa
+  propre référence `ALM-<commande>-<aléa>`.
+- `EvenementPaiement` : journal d'audit de **tous** les webhooks reçus, y
+  compris ceux dont la signature est fausse.
+- `passerelles/` : interface commune (`base.py`), `simulee.py` (dev et tests,
+  aucun réseau) et `notchpay.py` (production). Voir le flux 5.2.
+
+### moderation — validation des annonces
+
+- File `moderation/annonces` et décision `moderation/annonces/{id}/decision`
+  (valider / rejeter avec motif), tracées dans le journal de modération. Le
+  vendeur est notifié.
+
+### administration — outils administrateur
+
+- Gestion des utilisateurs (`admin/utilisateurs`, changement de rôle,
+  suspension) et des catégories (`admin/categories`).
+- Commandes : `creer_administrateur`, `compare_openapi` (écarts entre le code
+  et `docs/openapi.yaml`).
+
+### notifications — SMS et e-mails
+
+- `notifier(utilisateur, gabarit, contexte, canaux)` crée des `Notification` et
+  met l'envoi en file RQ (3 tentatives, coût enregistré).
+- Fournisseur SMS `console` en dev (rien n'est envoyé), `http` en production.
+- Gabarits courts FR / EN selon la langue de l'utilisateur.
+
+## 5. Flux métier principaux
+
+### 5.1 Acheter une annonce (stock)
+
+1. L'acheteur crée une commande (`POST /v1/commandes`).
+2. `creer_commande()` verrouille l'annonce (`select_for_update`), vérifie
+   qu'elle est `active` avec au moins un exemplaire, retire 1 au stock. Au
+   dernier exemplaire, l'annonce passe `reservee` et quitte le catalogue.
+3. Annulation ou remboursement → l'exemplaire revient au stock ; une annonce
+   `reservee` redevient `active`.
+4. Commande terminée → l'annonce devient `vendue` **seulement** si le stock est
+   à 0 et qu'aucune autre commande n'est en cours.
+5. Le vendeur peut réapprovisionner (`PATCH /v1/annonces/{id}` avec
+   `quantite_disponible`, 1 à 9999) : une annonce `reservee` redevient `active`.
+
+### 5.2 Payer par Mobile Money
+
+```
+Acheteur          API ALIMMA                     Notch Pay            Téléphone
+   │ POST /commandes (mobile_money)                  │                    │
+   │──────────────────▶ commande « attente_paiement »│                    │
+   │                   Paiement.expire_at = +15 min  │                    │
+   │ POST /commandes/{id}/paiement {tel, opérateur}  │                    │
+   │──────────────────▶ TentativePaiement créée      │                    │
+   │                   ─ POST /payments ────────────▶│                    │
+   │                   ─ POST /payments/{ref} ──────▶│── invite USSD ────▶│
+   │◀── 202 {statut: en_attente, reference}          │                    │
+   │ GET /commandes/{id}/paiement (toutes les 5 s)   │      code secret ◀─│
+   │                   ◀── webhook signé ────────────│                    │
+   │                   vérifie la signature HMAC     │                    │
+   │                   ─ GET /payments/{ref} ───────▶│  (source de vérité)│
+   │                   montant + devise identiques ? │                    │
+   │                   → Paiement « paye »           │                    │
+   │                   → commande « attente_vendeur » + SMS vendeur        │
+```
+
+Règles à retenir :
+
+- **Le webhook n'est qu'un signal.** L'état réel est toujours relu auprès de la
+  passerelle, et le montant comme la devise (`XAF`) doivent correspondre.
+- **Idempotence** : un même webhook reçu deux fois n'a d'effet qu'une fois
+  (contrainte unique sur `fournisseur, reference, evenement`).
+- **Échec d'une tentative** : la commande reste en attente, l'acheteur peut
+  relancer (nouvelle référence) jusqu'à `expire_at`.
+- **Anomalies** (montant incohérent, double encaissement, paiement après
+  annulation) : rien n'est confirmé, une erreur est journalisée (Sentry) ; le
+  remboursement est manuel jusqu'à la tâche B2.
+- **Webhook perdu** : le `GET` de suivi relit la passerelle au plus toutes les
+  15 s.
+- En local, la passerelle simulée et `POST /v1/dev/paiements/{ref}/simuler`
+  remplacent Notch Pay (voir `DEPLOIEMENT.md`).
+
+### 5.3 Cycle de vie d'une commande
+
+```
+attente_paiement ──(paiement confirmé)──▶ attente_vendeur ──(vendeur)──▶ acceptee
+       │                                     │                         │   │
+   (échéance)                     (refus, annulation, 24 h)   (expédition) (remise)
+       ▼                                     ▼                         ▼   ▼
+    annulee ◀────────────────────────────────┘                   expediee → livree
+                                                                            │
+                                     terminee ◀──(confirmation ou 72 h)─────┤
+                                                                            │
+                                     litige ──(modérateur)──▶ terminee / remboursee
+```
+
+La table exacte (qui a le droit de faire quoi) est dans `etats.py`.
+
+## 6. Sécurité
+
+Ce qui est en place, et ce qu'il ne faut pas casser :
+
+| Sujet | Mesure |
+|---|---|
+| Accès | JWT obligatoire par défaut ; une route publique déclare `AllowAny` **explicitement** dans le code. |
+| Données d'autrui | Une ressource non visible renvoie **404** (et non 403), pour ne pas révéler son existence. |
+| Concurrence | Tout changement d'un état partagé (stock, statut, paiement) se fait dans `transaction.atomic()` avec `select_for_update()`. |
+| Mots de passe | bcrypt ; OTP hachés dans Redis ; refresh tokens blacklistés à la déconnexion et à la réinitialisation. |
+| Abus | Quotas DRF par IP réelle (`NUM_PROXIES`) ou par compte : inscription, login, OTP, publication, paiement. |
+| Webhooks | Signature HMAC vérifiée en temps constant, état relu auprès de la passerelle, journal d'audit. |
+| Secrets | Jamais dans le dépôt : uniquement `backend/.env` (ignoré par Git) ou les variables Render. |
+| Production | `DEBUG=False`, HTTPS forcé, HSTS, cookies sécurisés, passerelle simulée interdite. |
+| Logs | JSON avec `request_id`. Jamais de mot de passe, d'OTP, de clé d'API, ni de numéro complet. |
+| Erreurs | Format public `{code, message}` ; aucun détail technique (trace, réponse fournisseur) renvoyé au client. |
+
+## 7. Conventions de code
+
+- **Langue** : code métier, docstrings, commentaires et messages en **français**.
+- **Commentaires** : simples et utiles. Ils expliquent **pourquoi** on fait les
+  choses (règle métier, risque évité), pas ce que la ligne dit déjà. Chaque
+  module, classe et fonction a une docstring d'une phrase au minimum.
+- **Vues minces, services épais** : la logique métier vit dans `services*.py`
+  (ou `etats.py`), jamais dans les vues ni les serializers.
+- **Schéma SQL** : `docs/schema.sql` est la référence. Une nouvelle table, une
+  nouvelle colonne ou une nouvelle valeur d'enum = une migration Django **et**
+  la mise à jour de `schema.sql`, dans le même commit. Les enums PostgreSQL
+  natifs sont déclarés via des champs dédiés (`StatutCommandeField`, etc.).
+- **Contrat d'API** : toute route ajoutée ou modifiée est décrite dans
+  `docs/openapi.yaml`.
+- **Erreurs métier** : `APIException` avec un `status_code` et un `default_code`
+  explicite (ex. `PAYMENT_EXPIRED`, `INVALID_TRANSITION`). Les erreurs de
+  validation deviennent automatiquement `422 VALIDATION_ERROR`.
+- **Montants** : entiers FCFA ; utiliser `config.money.fcfa()` pour tout calcul.
+- **Variables d'environnement** : toute nouvelle variable est ajoutée à
+  `backend/.env.example` (avec un commentaire) et à `docs/DEPLOIEMENT.md`.
+- **Style** : `flake8` sans erreur, lignes de 99 caractères maximum.
+
+## 8. Tests et qualité
+
+- pytest + pytest-django, un fichier par fonctionnalité dans `apps/<app>/tests/`.
+- Couverture minimale exigée par la CI : **70 %** (actuellement ~93 %, ne pas
+  la faire baisser).
+- Aucun test ne doit appeler un service externe : utiliser la passerelle
+  simulée, le fournisseur SMS console ou `unittest.mock`.
+- La CI GitHub (`.github/workflows/ci-backend.yml`) lance : vérification des
+  migrations, `flake8`, `pytest --cov`. Le déploiement Render ne part que si
+  la CI est verte sur `main`.
+
+## 9. Contribuer : règles pour toute personne qui touche au backend
+
+1. **Partez de `develop` à jour** (ou de la branche de travail en cours,
+   aujourd'hui `backend-update`). Une tâche = une branche = une PR vers `develop`.
+2. **Lisez avant d'écrire** : ce guide, puis les fichiers concernés. Réutilisez
+   ce qui existe (`transitionner`, `notifier`, `fcfa`, `ip_client`,
+   `commande_visible_pour`…) plutôt que de réécrire.
+3. **Ne modifiez jamais un statut de commande à la main** (`commande.statut = …`) :
+   passez par `transitionner()`.
+4. **Ne touchez pas à une migration déjà poussée** : créez-en une nouvelle.
+5. **Mettez à jour la documentation dans le même commit** : `schema.sql`,
+   `openapi.yaml`, `.env.example`, `DEPLOIEMENT.md` si besoin, **et ce guide**
+   (section concernée + journal des évolutions ci-dessous).
+6. **Avant de pousser** : `flake8`, `makemigrations --check`, `pytest`. Tout
+   doit être vert.
+7. **Sécurité** : jamais de secret dans le code, les tests ou les logs ; pas de
+   route publique sans raison écrite en commentaire ; pas de donnée d'un autre
+   utilisateur sans contrôle d'accès.
+8. **Message de commit** : identifiant de la tâche et résumé clair
+   (ex. « B1. Paiement Mobile Money — US-033 »).
+
+## 10. Recettes pas à pas
+
+### Ajouter une route
+
+1. Serializer d'entrée/sortie dans `serializers.py` (avec `component_name`).
+2. Logique dans un service ; vue mince avec permissions explicites et
+   `@extend_schema` (tags, réponses, `operation_id`).
+3. Route dans `urls.py` de l'app.
+4. Description dans `docs/openapi.yaml` ; vérifier avec
+   `python manage.py compare_openapi`.
+5. Tests : cas nominal, permissions, erreurs.
+
+### Ajouter un statut de commande ou une transition
+
+1. Valeur dans `Commande.Statut` + migration qui fait
+   `ALTER TYPE statut_commande ADD VALUE …` + `schema.sql`.
+2. Ligne dans `TRANSITIONS_AUTORISEES` (`etats.py`) avec les rôles autorisés.
+3. Effets de bord éventuels dans `transitionner()`.
+4. Tests : transition autorisée, rôle interdit, état interdit.
+
+### Brancher un autre agrégateur de paiement
+
+1. Créer `apps/paiements/passerelles/<nom>.py` avec une classe héritant de
+   `PasserellePaiement` (5 méthodes : initier, vérifier le statut, vérifier la
+   signature, lire l'événement, et plus tard reverser / rembourser).
+2. L'ajouter au dictionnaire `PASSERELLES` de `passerelles/__init__.py`.
+3. Ajouter ses variables à `settings/base.py`, `.env.example`, `DEPLOIEMENT.md`.
+4. Tests unitaires sans réseau (`mock.patch` sur la méthode HTTP).
+
+## 11. Documents liés
+
+- `docs/schema.sql` — schéma SQL de référence.
+- `docs/openapi.yaml` — contrat d'API (Swagger en ligne : `/v1/docs/`).
+- `docs/AUTHENTIFICATION.md` — JWT, OTP, mot de passe oublié.
+- `docs/DEPLOIEMENT.md` — variables, Docker, Neon, Render, R2, worker, Notch Pay, rollback.
+- `docs/CI_CD_SETUP.md` — pipeline GitHub Actions et hooks de déploiement.
+- `docs/PERFORMANCE_RECHERCHE.md` — index et performances de la recherche.
+
+## 12. Journal des évolutions
+
+| Date | Tâche | Résumé |
+|---|---|---|
+| 09/12/2026 | B1 — US-033 | App `paiements` : paiement MTN / Orange via Notch Pay, passerelle simulée, webhooks signés et idempotents, suivi du statut, échéance configurable. |
+| 09/12/2026 | Stock | `Annonce.quantite_disponible` : une commande engage un exemplaire ; réservée au dernier, vendue quand tout est terminé. |
+| 22/11/2026 | A5 à A7 | Montants traçables, worker RQ et notifications, OTP et mot de passe oublié. |
+| — | A4 | Cycle de commande en achat direct, machine d'états, historique. |
+| — | A1 à A3 | Stockage objet des médias, déploiement conditionné à la CI, quotas, HSTS, IP réelle, Sentry, logs JSON. |
