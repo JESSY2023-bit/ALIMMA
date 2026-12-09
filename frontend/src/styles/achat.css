@@ -1,0 +1,26 @@
+/* styles/achat.css — Achat direct : panneau d'achat de la fiche annonce (D-032)
+   et variantes du tunnel ajoutées avec la suppression du panier.
+   Uniquement des jetons du design system (index.css). */
+
+/* Panneau d'achat (colonne droite de la fiche annonce) */
+.purchase { display: grid; gap: 16px; padding: 24px; position: sticky; top: 96px; }
+.purchase__badges { display: flex; flex-wrap: wrap; gap: 8px; }
+.purchase__title { margin: 0; overflow-wrap: anywhere; }
+.purchase__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; }
+.purchase__price { margin: 0; color: var(--violet-700); }
+.purchase__price small { font-size: 18px; font-weight: 600; }
+.purchase__blocage { margin: -4px 0 0; padding: 10px 12px; border-radius: var(--rayon-md); background: var(--or-50); color: var(--texte-principal); }
+.purchase__protect { display: flex; gap: 12px; padding: 14px; border-radius: var(--rayon-lg); background: var(--violet-50); color: var(--violet-700); }
+.purchase__protect strong { display: block; color: var(--texte-principal); }
+.purchase__protect p { margin: 2px 0 0; color: var(--texte-secondaire); }
+.purchase__list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.purchase__list li { display: flex; align-items: center; gap: 8px; font: 400 14px/20px var(--font-corps); color: var(--texte-secondaire); }
+
+/* Tunnel : choix du mode de remise sur deux colonnes, champ placé sous les méthodes */
+.tn-methods--2 { grid-template-columns: repeat(2, 1fr); }
+.tn-form--top { margin-top: 16px; }
+
+@media (max-width: 768px) {
+  .purchase { position: static; padding: 16px; }
+  .tn-methods--2 { grid-template-columns: 1fr; }
+}

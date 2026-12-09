@@ -1,107 +1,65 @@
-
-
-
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+// Panneau d'achat de la fiche annonce (D-032 v2) : prix, bouton « Acheter en
+// sécurité » (achat direct, une commande = une annonce), garanties du paiement protégé.
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Icon } from '../ui/Icon';
 import { Button } from '../ui/button';
-import { useAddToPanier } from '../../hooks/usePanier';
-
-// export default function PurchasePanel({ annonce, vendeur }) {
+import { useAuthContext } from '../../hooks/useAuthContext';
+import { formatFcfa } from '../../utils/checkout';
+import { timeAgo } from '../../utils/format';
+import { raisonBlocageAchat } from '../../utils/achat';
 
 export default function PurchasePanel({ annonce }) {
-
   const navigate = useNavigate();
-  const { mutate: addToPanier, isPending } = useAddToPanier();
-  const [added, setAdded] = useState(false);
+  const location = useLocation();
+  const { user, peutAcheter } = useAuthContext();
+  const blocage = raisonBlocageAchat(annonce, user, peutAcheter);
+  const lieu = [annonce.quartier, annonce.ville].filter(Boolean).join(', ');
 
-  const formatPrice = (p) => new Intl.NumberFormat('fr-CM', { maximumFractionDigits: 0 }).format(p);
-
-  const handleAddToCart = () => {
-    addToPanier(
-      { annonce_id: annonce.id, quantite: 1 },
-      {
-        onSuccess: () => {
-          setAdded(true);
-          // On remet le bouton à son état normal après 2 secondes
-          setTimeout(() => setAdded(false), 2000);
-        },
-      }
-    );
-  };
-
-  const handleBuyNow = () => {
-    // On ajoute au panier puis on redirige directement vers le checkout
-    addToPanier(
-      { annonce_id: annonce.id, quantite: 1 },
-      {
-        onSuccess: () => navigate('/commander'),
-      }
-    );
+  const acheter = () => {
+    const tunnel = `/commander/${annonce.id}`;
+    // Visiteur : on passe par la connexion, puis retour direct au tunnel.
+    if (!user) navigate('/login', { state: { from: { pathname: tunnel } } });
+    else navigate(tunnel, { state: { from: location.pathname } });
   };
 
   return (
-    <aside className="panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      <div>
-        <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
-          <span className="ui-badge" data-tone="neutral">{annonce.etat}</span>
-          <span className="ui-badge" data-tone="success">
-            <Icon name="check_circle" size={14} /> Disponible
-          </span>
-        </div>
-        <h1 className="t-h2" style={{ marginBottom: '8px' }}>{annonce.titre}</h1>
-        <p className="t-petit" style={{ color: 'var(--texte-secondaire)' }}>
-          <Icon name="location_on" size={16} /> {annonce.ville} · Publiée récemment · {annonce.nb_vues} vues
-        </p>
+    <aside className="panel purchase" aria-label="Acheter cette annonce">
+      <div className="purchase__badges">
+        <span className="ui-badge" data-tone="neutral">{annonce.etat === 'neuf' ? 'Neuf' : 'Occasion'}</span>
+        {blocage ? (
+          <span className="ui-badge" data-tone="warning"><Icon name="schedule" size={14} /> Indisponible</span>
+        ) : (
+          <span className="ui-badge" data-tone="success"><Icon name="check_circle" size={14} /> Disponible</span>
+        )}
       </div>
 
-      <div className="t-display" style={{ color: 'var(--texte-principal)' }}>
-        {formatPrice(annonce.prix)} <span style={{ fontSize: '20px', fontFamily: 'var(--font-corps)' }}>FCFA</span>
-      </div>
+      <h1 className="t-h2 purchase__title">{annonce.titre}</h1>
+      <p className="t-petit muted purchase__meta">
+        <Icon name="location_on" size={16} /> {lieu || 'Cameroun'}
+        {annonce.date_publication && <> · publiée {timeAgo(annonce.date_publication)}</>}
+        {' · '}{annonce.nb_vues ?? 0} vues
+      </p>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        {/* ✅ Bouton "Acheter maintenant" */}
-        <Button 
-          variant="purchase" 
-          size="lg" 
-          fullWidth 
-          onClick={handleBuyNow}
-          disabled={isPending}
-        >
-          <Icon name="shopping_bag" /> {isPending ? 'Chargement...' : 'Acheter maintenant'}
-        </Button>
-        
-        <div style={{ display: 'flex', gap: '12px' }}>
-          {/* ✅ Bouton "Au panier" */}
-          <Button 
-            variant="secondary" 
-            style={{ flex: 1 }} 
-            onClick={handleAddToCart}
-            disabled={isPending || added}
-          >
-            <Icon name={added ? 'check' : 'add_shopping_cart'} /> 
-            {added ? 'Ajouté !' : 'Au panier'}
-          </Button>
-          
-          <Button variant="secondary" style={{ flex: 1 }}>
-            <Icon name="chat" /> Contacter
-          </Button>
+      <p className="t-display purchase__price">
+        {formatFcfa(annonce.prix).replace(' FCFA', '')} <small>FCFA</small>
+      </p>
+
+      <Button variant="purchase" size="lg" fullWidth onClick={acheter} disabled={Boolean(blocage)}>
+        <Icon name="verified_user" /> Acheter en sécurité
+      </Button>
+      {blocage && <p className="t-petit purchase__blocage" role="note">{blocage}</p>}
+
+      <div className="purchase__protect">
+        <Icon name="verified_user" filled />
+        <div>
+          <strong>Paiement protégé ALIMMA</strong>
+          <p className="t-petit">Le vendeur n’est payé qu’après votre confirmation de réception.</p>
         </div>
       </div>
 
-      {/* Blocs d'assurance */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '16px', background: 'var(--violet-50)', borderRadius: 'var(--rayon-md)' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--marque-primaire)', fontWeight: 600 }}>
-          <Icon name="verified_user" /> Paiement protégé ALIMMA
-        </div>
-        <p className="t-petit" style={{ color: 'var(--texte-secondaire)' }}>
-          Le vendeur n'est payé qu'après votre confirmation de réception.
-        </p>
-      </div>
-
-      <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '14px', color: 'var(--texte-secondaire)' }}>
-        <li style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Icon name="local_shipping" /> Livraison possible à {annonce.ville}</li>
-        <li style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><Icon name="payments" /> Paiement à la livraison en espèces</li>
+      <ul className="purchase__list">
+        <li><Icon name="local_shipping" /> <span><strong>Main propre</strong> ou <strong>livraison par le vendeur</strong>, à convenir dans le tunnel.</span></li>
+        <li><Icon name="payments" /> <span><strong>MTN MoMo ou Orange Money</strong> : argent bloqué jusqu’à la réception. Paiement à la livraison possible.</span></li>
       </ul>
     </aside>
   );

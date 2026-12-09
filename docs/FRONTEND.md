@@ -109,6 +109,37 @@ Chaîne d'un appel : **page** → **hook** (`useQuery` / `useMutation`) →
 **service** (fonction qui appelle `api`) → **`api.js`** (axios, jeton,
 rafraîchissement). Une page n'appelle jamais `api` directement.
 
+| Domaine | Service | Hooks |
+|---|---|---|
+| Authentification, profil | `services/auth.js` | `useAuth.js`, `usePasswordReset.js`, `useProfile.js` |
+| Annonces, catégories | `services/annonceService.js` | `useAnnonces.js`, `useAnnonceDetail.js`, `useAnnonceMutations.js`, `useCategories.js` |
+| Commandes (achat direct) | `services/commandeService.js` | `useCommandes.js` |
+| Paiement Mobile Money | `services/paiements.js` | `useCommandes.js` (`useStatutPaiement`, `usePayerCommande`, `useSimulerPaiement`) |
+| Vendeur (reversements) | `services/vendeur.js` | `useVendeur.js` |
+| Litiges, arbitrage | `services/litiges.js` | `useLitiges.js` |
+| Avis, signalements | `services/social.js` | `useSocial.js` |
+| Back-office | `services/admin.js` | `useAdmin.js` |
+
+**Erreurs d'API** : le backend renvoie `{code, message, details}`.
+`utils/apiErrors.js` les lit : `apiMessage(err)` pour un message affichable,
+`apiCode(err)` pour un code métier (`CONFLICT`, `PHONE_NOT_VERIFIED`…),
+`fieldError(err, champ)` et `applyApiFieldErrors()` pour les erreurs par champ
+d'un 422.
+
+**Statuts** : les libellés, icônes et couleurs des statuts (annonce, commande,
+litige, reversement) sont dans `config/statuts.js` et s'affichent avec
+`<StatusBadge type statut />`. Un statut inconnu s'affiche tel quel.
+
+**Achat direct** : pas de panier au MVP (gelé côté backend). Une commande
+porte sur une seule annonce : fiche → `/commander/:annonceId` (Remise,
+Paiement, Récapitulatif) → écran d'attente Mobile Money
+`/commandes/:id/paiement`, ou suivi `/commandes/:id` pour le paiement à la
+livraison.
+
+**Images** : `vignette(annonce)` (`utils/image.js`) donne l'image de 400 px
+pour les listes et les cartes ; la galerie de la fiche utilise `images`
+(1 600 px max).
+
 ## 4. Conventions de code
 
 - **Langue** : interface, commentaires et messages en **français**.
@@ -130,7 +161,8 @@ rafraîchissement). Une page n'appelle jamais `api` directement.
 |---|---|
 | Secrets | Aucun secret dans le frontend : tout ce qui est livré au navigateur est public. Les variables `VITE_*` ne contiennent que des URL. |
 | Jetons JWT | Stockés dans `localStorage` (`access_token`, `refresh_token`) et envoyés en `Authorization: Bearer`. Voir la limite ci-dessous. |
-| Rafraîchissement | Sur un 401, `api.js` appelle `/auth/refresh` une seule fois (file d'attente des requêtes concurrentes) ; en cas d'échec, les jetons sont effacés. |
+| Rafraîchissement | Sur un 401, `api.js` appelle `/auth/refresh` une seule fois, partagé par les requêtes concurrentes. Les routes d'authentification (login, inscription, OTP…) ne déclenchent jamais de rafraîchissement. |
+| Session expirée | Si le rafraîchissement échoue, `api.js` efface les jetons et émet l'événement `alimma:session-expiree`. `AuthContext` déconnecte l'utilisateur et affiche l'écran « Session expirée » (D-113), sans rechargement brutal de la page. |
 | XSS | React échappe tout texte affiché. **Interdit** : `dangerouslySetInnerHTML` avec une donnée venant de l'API ou d'un utilisateur. Les URL d'images passent par `fixImageUrl()`. |
 | Données personnelles | Aucune donnée saisie (mot de passe, téléphone, code) n'est écrite dans la console. |
 
@@ -165,10 +197,12 @@ la durée courte de l'access token (30 min).
 - `docs/BACKEND.md` — guide du backend (flux métier, sécurité).
 - `docs/openapi.yaml` (branche `backend-update`) — contrat d'API.
 - `docs/AUTHENTIFICATION.md` — JWT, OTP, mot de passe oublié.
+- `docs/FRONTEND_ECARTS.md` — écrans des maquettes sans route backend, et ce que fait le front.
 - Maquettes MVP v2 (PDF « ALIMMA_Maquettes_MVP_v2 ») — écrans D-0xx.
 
 ## 9. Journal des évolutions
 
 | Date | Tâche | Résumé |
 |---|---|---|
+| 10/12/2026 | Lot 2 — couche API et achat direct | Un service et des hooks par domaine de l'API ; erreurs `{code, message, details}` ; session expirée par événement ; panier retiré, tunnel d'achat direct `/commander/:annonceId` branché sur `POST /commandes` puis `POST /commandes/{id}/paiement` ; « Mes commandes » et suivi branchés sur l'API ; statuts centralisés ; vignettes 400 px (B8). |
 | 10/12/2026 | Lot 1 — correctifs front1 | URL de l'API dans `VITE_API_URL` ; suppression du code mort commenté et d'un fichier contenant un mot de passe ; `console.log` exposant les saisies retirés ; ESLint sans erreur ; Vitest + Testing Library ; test de casse des imports ; page d'accueil par rôle centralisée (`config/roles.js`). |

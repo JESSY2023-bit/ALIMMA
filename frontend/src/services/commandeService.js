@@ -1,68 +1,28 @@
-import { api } from './api';
+// Commandes en achat direct : une commande = une annonce = un vendeur.
+// Le panier multi-vendeurs est gelé côté backend (hors MVP) : aucune route
+// /panier n'est appelée par le front.
+import { api, corps } from './api';
 
-// --- PANIER ---
-export const fetchPanier = async () => {
-  const { data } = await api.get('/panier');
-  return data;
+/**
+ * Mes commandes. `role` : « acheteur » (mes achats) ou « vendeur » (mes ventes).
+ * L'API renvoie un tableau ; on accepte aussi une forme paginée par prudence.
+ */
+export const listerCommandes = async ({ role, statut, page } = {}) => {
+  const data = await api.get('/commandes', { params: { role, statut: statut || undefined, page } }).then(corps);
+  return Array.isArray(data) ? data : data?.results ?? data?.data ?? [];
 };
 
-export const addToPanier = async ({ annonce_id, quantite = 1 }) => {
-  const { data } = await api.post('/panier/articles', { annonce_id, quantite });
-  return data;
-};
+export const lireCommande = (id) => api.get(`/commandes/${id}`).then(corps);
 
-export const updatePanierQuantity = async ({ annonce_id, quantite }) => {
-  const { data } = await api.patch(`/panier/articles/${annonce_id}`, { quantite });
-  return data;
-};
+/**
+ * Passe une commande (CommandeCreateRequest). Erreurs utiles :
+ * 403 STAFF_CANNOT_ORDER / PHONE_NOT_VERIFIED, 409 annonce plus disponible.
+ */
+export const creerCommande = (payload) => api.post('/commandes', payload).then(corps);
 
-export const removeFromPanier = async (annonce_id) => {
-  const { data } = await api.delete(`/panier/articles/${annonce_id}`);
-  return data;
-};
-
-export const clearPanier = async () => {
-  await api.delete('/panier');
-};
-
-// --- COMMANDES ---
-export const fetchCommandes = async (params = {}) => {
-  const { data } = await api.get('/commandes', { params });
-  return data;
-};
-
-export const fetchCommandeById = async (id) => {
-  const { data } = await api.get(`/commandes/${id}`);
-  return data;
-};
-
-export const createCommande = async (commandeData) => {
-  const { data } = await api.post('/commandes', commandeData);
-  return data;
-};
-
-// --- ACTIONS SUR LES COMMANDES ---
-export const accepterCommande = async ({ id, motif }) => {
-  const { data } = await api.post(`/commandes/${id}/accepter`, { motif });
-  return data;
-};
-
-export const annulerCommande = async ({ id, motif }) => {
-  const { data } = await api.post(`/commandes/${id}/annuler`, { motif });
-  return data;
-};
-
-export const confirmerReception = async ({ id, motif }) => {
-  const { data } = await api.post(`/commandes/${id}/confirmer-reception`, { motif });
-  return data;
-};
-
-export const expedierCommande = async ({ id, motif }) => {
-  const { data } = await api.post(`/commandes/${id}/expedier`, { motif });
-  return data;
-};
-
-export const refuserCommande = async ({ id, motif }) => {
-  const { data } = await api.post(`/commandes/${id}/refuser`, { motif });
-  return data;
-};
+// Actions du cycle de vie : chaque route renvoie la commande à jour (avec historique).
+export const accepterCommande = (id) => api.post(`/commandes/${id}/accepter`).then(corps);
+export const refuserCommande = ({ id, motif }) => api.post(`/commandes/${id}/refuser`, { motif }).then(corps);
+export const annulerCommande = (id) => api.post(`/commandes/${id}/annuler`).then(corps);
+export const expedierCommande = (id) => api.post(`/commandes/${id}/expedier`).then(corps);
+export const confirmerReception = (id) => api.post(`/commandes/${id}/confirmer-reception`).then(corps);

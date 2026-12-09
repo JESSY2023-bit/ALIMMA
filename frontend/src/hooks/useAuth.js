@@ -1,67 +1,34 @@
-// src/hooks/useAuth.js
+// Hooks d'authentification : chaque mutation enveloppe une fonction de services/auth.js.
 import { useMutation } from '@tanstack/react-query';
-import { api, getRefreshToken, setTokens, clearTokens } from '../services/api';
+import { clearTokens, getRefreshToken } from '../services/api';
+import { connecter, deconnecter, inscrire, renvoyerOtp, verifierOtp } from '../services/auth';
 
-// Connexion
-export const useLogin = () =>
+/** Connexion : mutate({ identifiant, password }). */
+export const useLogin = () => useMutation({ mutationFn: connecter });
+
+/** Inscription : mutate({ nom, telephone, email?, password, code_parrainage_utilise? }). */
+export const useRegister = () => useMutation({ mutationFn: inscrire });
+
+/** Vérification du téléphone : mutate({ telephone, code }). */
+export const useVerifyOtp = () => useMutation({ mutationFn: verifierOtp });
+
+/** Nouvel envoi du code SMS : mutate(telephone). */
+export const useResendOtp = () => useMutation({ mutationFn: renvoyerOtp });
+
+/**
+ * Déconnexion : le refresh token est révoqué côté serveur, puis les jetons
+ * locaux sont effacés même si le serveur ne répond pas.
+ */
+export const useLogout = () =>
   useMutation({
-    mutationFn: async (credentials) => {
-      const { data } = await api.post('/auth/login', credentials);
-      return data;
-    },
-  });
-
-// Inscription
-export const useRegister = () =>
-  useMutation({
-    mutationFn: async (userData) => {
-      const payload = { ...userData };
-      delete payload.confirmPassword;
-      const { data } = await api.post('/auth/inscription', payload);
-      return data;
-    },
-  });
-
-//  Vérification OTP
-export const useVerifyOtp = () =>
-  useMutation({
-    mutationFn: async (otpData) => {
-      const { data } = await api.post('/auth/verify-otp', otpData);
-      return data;
-    },
-  });
-
-// Déconnexion : révoque le refresh token côté serveur puis nettoie le client
-export const useLogout = () => {
-  return useMutation({
     mutationFn: async () => {
-      const refresh_token = getRefreshToken();
-      // Si on a un refresh token, on le révoque côté serveur
-      if (refresh_token) {
-        try {
-          await api.post('/auth/logout', { refresh_token });
-        } catch (err) {
-          // Si le serveur refuse (token déjà expiré par ex.), on continue
-          console.warn('Logout serveur échoué, nettoyage local quand même.', err);
-        }
+      const refresh = getRefreshToken();
+      if (!refresh) return;
+      try {
+        await deconnecter(refresh);
+      } catch (err) {
+        console.warn('Déconnexion serveur impossible, nettoyage local quand même.', err?.message);
       }
     },
-    onSettled: () => {
-      // Toujours nettoyer le client, succès ou échec
-      clearTokens();
-    },
+    onSettled: () => clearTokens(),
   });
-};
-
-// Rafraîchir manuellement (utile avant une action sensible)
-export const useRefreshToken = () => {
-  return useMutation({
-    mutationFn: async () => {
-      const refresh_token = getRefreshToken();
-      if (!refresh_token) throw new Error('Aucun refresh token disponible.');
-      const { data } = await api.post('/auth/refresh', { refresh_token });
-      setTokens(data);
-      return data;
-    },
-  });
-};

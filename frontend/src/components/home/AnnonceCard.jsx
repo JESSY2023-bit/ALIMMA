@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../ui/Icon';
-import { fixImageUrl } from '../../utils/image';
-import { useAddToPanier } from '../../hooks/usePanier'; // ⬅️ Import du hook
+import { vignette } from '../../utils/image';
+
+// Carte annonce de l'accueil et des « annonces similaires ». Achat direct : le bouton
+// mène au tunnel /commander/:id (pas de panier au MVP).
 
 export default function AnnonceCard({ annonce, onToggleFavorite }) {
   const [isFav, setIsFav] = useState(Boolean(annonce?.est_favori));
   const [imgError, setImgError] = useState(false);
-  
-  // ⬇️ On utilise le hook de mutation pour ajouter au panier
-  const { mutate: addToPanier, isPending } = useAddToPanier();
 
   if (!annonce) return null;
 
@@ -26,7 +25,7 @@ export default function AnnonceCard({ annonce, onToggleFavorite }) {
           ? 'Occasion'
           : null;
 
-  const resolvedUrl = fixImageUrl(annonce.images?.[0] ?? annonce.image);
+  const resolvedUrl = vignette(annonce);
   const imageSrc = imgError ? 'https://placehold.co/320x240?text=ALIMMA' : resolvedUrl;
 
   const handleFavoriteClick = (e) => {
@@ -35,13 +34,6 @@ export default function AnnonceCard({ annonce, onToggleFavorite }) {
     const next = !isFav;
     setIsFav(next);
     onToggleFavorite?.(annonce, next);
-  };
-
-  const handleCartClick = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    // ✅ Appel API
-    addToPanier({ annonce_id: annonce.id, quantite: 1 });
   };
 
   return (
@@ -100,15 +92,13 @@ export default function AnnonceCard({ annonce, onToggleFavorite }) {
             </div>
           </div>
 
-          <button
-            type="button"
+          <Link
+            to={`/commander/${annonce.id}`}
             className="listing__cart"
-            aria-label={`Ajouter ${annonce.titre} au panier`}
-            onClick={handleCartClick}
-            disabled={isPending} // On désactive pendant le chargement
+            aria-label={`Acheter ${annonce.titre}`}
           >
-            {isPending ? <Icon name="loader" className="ui-spinner" /> : <Icon name="shopping_cart" size={18} />}
-          </button>
+            <Icon name="shopping_bag" size={18} />
+          </Link>
         </div>
       </div>
     </article>

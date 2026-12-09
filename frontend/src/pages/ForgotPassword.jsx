@@ -28,7 +28,7 @@ import FlowLayout from "../layouts/FlowLayout";
 import OtpStep from "../components/auth/OtpStep";
 import { Button, FormAlert, Icon, PasswordInput, PasswordStrength, PhoneInput } from "../components/ui";
 import { maskPhone, toE164 } from "../utils/phone";
-import { applyApiFieldErrors, isNetworkOrServerError } from "../utils/apiErrors";
+import { apiMessage, applyApiFieldErrors, fieldError, isNetworkOrServerError } from "../utils/apiErrors";
 
 const STEPS = ["Numéro", "Code", "Nouveau mot de passe", "Terminé"];
 
@@ -80,7 +80,7 @@ export default function ForgotPassword() {
     verify.mutate({ telephone, code }, {
       onSuccess: (res) => { setResetToken(res.reset_token); goTo(3); },
       onError: (error) =>
-        setCodeError(error.response?.data?.message || "Code incorrect. Vérifiez les 6 chiffres reçus par SMS."),
+        setCodeError(apiMessage(error, "Code incorrect. Vérifiez les 6 chiffres reçus par SMS.")),
     });
   };
 
@@ -92,7 +92,7 @@ export default function ForgotPassword() {
       onSuccess: () => goTo(4),
       onError: (error) => {
         if (applyApiFieldErrors(error, pwdForm.setError, pwdForm.setFocus)) {
-          if (error.response?.data?.errors?.password) setSameAsOld(true);
+          if (fieldError(error, "password")) setSameAsOld(true);
           return;
         }
         if (isNetworkOrServerError(error)) setServerError(true);

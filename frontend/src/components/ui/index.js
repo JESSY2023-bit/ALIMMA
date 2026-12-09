@@ -29,3 +29,4 @@ export * from "./Tabs";
 export * from "./Panel";
 export * from "./EmptyState";
 //export * from "./AnnonceCard";
+export * from "./StatusBadge";

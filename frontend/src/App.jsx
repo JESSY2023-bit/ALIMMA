@@ -13,14 +13,11 @@ import AnnonceDetail from "./pages/AnnonceDetail";
 import MesAnnonces from "./pages/Mesannonce";
 import PublierAnnonce from "./pages/PublierAnnonce";
 
-//  Import des nouvelles pages
-import Panier from "./pages/Panier";
 import SearchMap from "./pages/SearchMap";
 import SearchResults from "./pages/SearchResults";
 import MesCommandes from "./pages/MesCommandes";
 import CommandeDetail from "./pages/CommandeDetail";
-import Checkout from "./pages/Checkout"; 
-// (Optionnel : si tu as une page dédiée pour valider la commande)
+import Checkout from "./pages/Checkout";
 
 import NotFound from "./pages/NotFound";
 
@@ -64,9 +61,9 @@ export default function App() {
               </Route>
             </Route>
 
-            {/* TUNNEL DE COMMANDE (D-051) — en-tête épuré, sans navbar ni footer */}
+            {/* TUNNEL D'ACHAT DIRECT (D-051) — une commande = une annonce ; en-tête épuré, sans navbar ni footer */}
             <Route element={<ProtectedRoute />}>
-              <Route path="/commander" element={<Checkout />} />
+              <Route path="/commander/:annonceId" element={<Checkout />} />
             </Route>
 
             {/* LAYOUT COMMUN (navbar + footer) */}
@@ -88,8 +85,7 @@ export default function App() {
                 <Route path="/publier" element={<PublierAnnonce />} />
                 <Route path="/mes-annonces/modifier/:id" element={<PublierAnnonce />} />
 
-                {/* ✅ Panier et Commandes */}
-                <Route path="/panier" element={<Panier />} />
+                {/* Commandes (pas de panier au MVP : achat direct) */}
                 <Route path="/mes-commandes" element={<MesCommandes />} />
                 <Route path="/commandes/:id" element={<CommandeDetail />} />
               </Route>

@@ -1,35 +1,17 @@
-// src/components/annonce/AnnonceCard.jsx — carte annonce (grille et liste) : photo, favori, note vendeur, prix, lieu, ajout panier.
-import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Icon, useToast } from '../ui';
-import { useAuthContext } from '../../hooks/useAuthContext';
-import { useAddToPanier } from '../../hooks/usePanier';
-import { fixImageUrl } from '../../utils/image';
+// src/components/annonce/AnnonceCard.jsx — carte annonce (grille et liste) : photo, favori, note vendeur, prix, lieu, raccourci « Acheter » (achat direct, sans panier).
+import { Link } from 'react-router-dom';
+import { Icon } from '../ui';
+import { vignette } from '../../utils/image';
 import { formatFcfa } from '../../utils/checkout';
 
 export default function AnnonceCard({ annonce, layout = 'grid' }) {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const toast = useToast();
-  const { user } = useAuthContext();
-  const addToPanier = useAddToPanier();
   if (!annonce) return null;
 
-  const img = fixImageUrl(annonce.images?.[0]) || 'https://placehold.co/400x400?text=ALIMMA';
+  const img = vignette(annonce) || 'https://placehold.co/400x400?text=ALIMMA';
   const note = Number(annonce.vendeur_note_moyenne);
   const lieu = [annonce.quartier, annonce.ville].filter(Boolean).join(', ') || 'Cameroun';
   const isAuction = annonce.type_vente === 'enchere';
   const href = `/annonces/${annonce.id}`;
-
-  const ajouter = () => {
-    if (!user) { navigate('/login', { state: { from: location.pathname + location.search } }); return; }
-    addToPanier.mutate(
-      { annonce_id: annonce.id, quantite: 1 },
-      {
-        onSuccess: () => toast.success('Ajouté au panier.'),
-        onError: (e) => toast.error(e.response?.data?.message || 'Ajout au panier impossible.'),
-      }
-    );
-  };
 
   return (
     <article className={`ac ac--${layout}`}>
@@ -50,9 +32,10 @@ export default function AnnonceCard({ annonce, layout = 'grid' }) {
         <p className="ac__price">{formatFcfa(annonce.prix).replace(' FCFA', '')} <small>FCFA</small></p>
         <p className="ac__place"><Icon name="location_on" size={14} /> {lieu}</p>
         {!isAuction && (
-          <button type="button" className="ac__cart" aria-label={`Ajouter « ${annonce.titre} » au panier`} onClick={ajouter} disabled={addToPanier.isPending}>
-            <Icon name="add_shopping_cart" size={20} />
-          </button>
+          // Le tunnel est protégé : un visiteur passe par la connexion puis y revient.
+          <Link to={`/commander/${annonce.id}`} className="ac__cart" aria-label={`Acheter « ${annonce.titre} »`}>
+            <Icon name="shopping_bag" size={20} />
+          </Link>
         )}
       </div>
     </article>

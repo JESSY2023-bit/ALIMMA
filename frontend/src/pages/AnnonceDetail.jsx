@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useAnnonceDetail, useSimilarAnnonces } from '../hooks/useAnnonceDetail';
 import AnnonceGallery from '../components/annonce/AnnonceGallery';
@@ -7,20 +6,13 @@ import SellerCard from '../components/annonce/SellerCard';
 import AnnonceCard from '../components/home/AnnonceCard';
 import SearchBar from '../components/ui/SearchBar';
 import { Icon } from '../components/ui/Icon';
-import { api } from '../services/api'; // Pour l'appel de la vue
 
 export default function AnnonceDetail() {
   const { id } = useParams();
   const { data: annonce, isLoading, isError } = useAnnonceDetail(id);
   const { data: similarData } = useSimilarAnnonces(annonce?.categorie_id, id);
 
-  // ✅ Incrémentation des vues (si ton API le permet via un simple GET)
-  useEffect(() => {
-    if (annonce?.id) {
-      // On fait un appel silencieux pour enregistrer la vue
-      api.get(`/annonces/${annonce.id}`).catch(() => {}); 
-    }
-  }, [annonce?.id]);
+  // Le GET de la fiche compte déjà la vue côté backend : pas d'appel en double.
 
   // États de chargement
   if (isLoading) {
@@ -84,7 +76,7 @@ export default function AnnonceDetail() {
 
         {/* Colonne de droite : Panneau d'achat + Vendeur */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-          {/* PurchasePanel gère déjà l'ajout au panier via l'API */}
+          {/* Panneau d'achat direct : mène au tunnel /commander/:id */}
           <PurchasePanel annonce={annonce} vendeur={annonce.vendeur} />
           <SellerCard vendeur={annonce.vendeur} vendeurNom={annonce.vendeur_nom} />
         </div>

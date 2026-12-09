@@ -10,7 +10,7 @@ import {
   Button, Checkbox, FormAlert, Icon, Input, Notice, PasswordInput, PasswordStrength, PhoneInput, useToast,
 } from "../components/ui";
 import { toE164 } from "../utils/phone";
-import { applyApiFieldErrors, isNetworkOrServerError } from "../utils/apiErrors";
+import { applyApiFieldErrors, fieldError, isNetworkOrServerError } from "../utils/apiErrors";
 
 export default function Register() {
   const navigate = useNavigate();
@@ -39,7 +39,7 @@ export default function Register() {
       password: data.password,
     };
     if (data.email) payload.email = data.email.trim();
-    if (data.codeParrainage) payload.code_parrainage = data.codeParrainage.trim();
+    if (data.codeParrainage) payload.code_parrainage_utilise = data.codeParrainage.trim();
 
     registerMutation.mutate(payload, {
       onSuccess: () => {
@@ -48,8 +48,8 @@ export default function Register() {
       },
       onError: (error) => {
         console.error("❌ Erreur inscription :", error.response?.data || error.message);
-        if (applyApiFieldErrors(error, setError, setFocus, { code_parrainage: "codeParrainage" })) {
-          if (error.response?.data?.errors?.code_parrainage) setShowReferral(true);
+        if (applyApiFieldErrors(error, setError, setFocus, { code_parrainage_utilise: "codeParrainage" })) {
+          if (fieldError(error, "code_parrainage_utilise")) setShowReferral(true);
           return;
         }
         if (error.response?.status === 409) setBanner({ type: "conflict" });
