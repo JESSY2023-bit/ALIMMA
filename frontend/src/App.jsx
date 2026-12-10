@@ -9,6 +9,7 @@ import { ToastProvider } from "./components/ui";
 import Home from "./pages/Home";
 import Register from "./pages/Register";
 import Login from "./pages/Login";
+import ForgotPassword from "./pages/ForgotPassword";
 import Profile from './pages/Profile';
 
 import AnnonceDetail from "./pages/AnnonceDetail";
@@ -57,6 +58,7 @@ export default function App() {
             <Route element={<PublicOnlyRoute />}>
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
+              <Route path="/mot-de-passe-oublie" element={<ForgotPassword />} />
             </Route>
 
             {/* BACK-OFFICE (administrateurs, et modérateurs pour la modération) — son propre cadre, sans navbar ni footer du site */}

@@ -1,23 +1,5 @@
-// const STEPS = ["Numéro", "Code", "Nouveau mot de passe", "Terminé"];
-
-
-//   const forgot = useForgotPassword();
-//   const verify = useVerifyResetCode();
-//   const reset = useResetPassword();
-
-
-//   const goTo = (n) => { setServerError(false); setStep(n); };
-//   const back = () => (step === 1 ? navigate("/login") : goTo(step - 1));
-
-
-
-
-//   const common = { steps: STEPS, step, onBack: step < 4 ? back : undefined };
-
-
-
-
-
+// Mot de passe oublié (D-013) : numéro → code SMS → nouveau mot de passe → terminé.
+// Routes : /auth/mot-de-passe-oublie, …/verifier, …/reinitialiser (services/auth.js).
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useForm, useWatch } from "react-hook-form";
@@ -28,7 +10,7 @@ import FlowLayout from "../layouts/FlowLayout";
 import OtpStep from "../components/auth/OtpStep";
 import { Button, FormAlert, Icon, PasswordInput, PasswordStrength, PhoneInput } from "../components/ui";
 import { maskPhone, toE164 } from "../utils/phone";
-import { apiMessage, applyApiFieldErrors, fieldError, isNetworkOrServerError } from "../utils/apiErrors";
+import { apiMessage, applyApiFieldErrors, isNetworkOrServerError } from "../utils/apiErrors";
 
 const STEPS = ["Numéro", "Code", "Nouveau mot de passe", "Terminé"];
 
@@ -39,7 +21,6 @@ export default function ForgotPassword() {
   const [resetToken, setResetToken] = useState("");
   const [codeError, setCodeError] = useState("");
   const [serverError, setServerError] = useState(false);
-  const [sameAsOld, setSameAsOld] = useState(false);
 
   const forgot = useForgotPassword();
   const verify = useVerifyResetCode();
@@ -66,10 +47,11 @@ export default function ForgotPassword() {
     forgot.mutate(e164, {
       onSuccess: () => { setTelephone(e164); goTo(2); },
       onError: (error) => {
+        // Le serveur répond pareil pour un numéro inconnu (pas de fuite) : seules les
+        // erreurs de format, la limite d'envoi (429) et les pannes arrivent ici.
         if (applyApiFieldErrors(error, phoneForm.setError, phoneForm.setFocus)) return;
-        if (error.response?.status === 404) {
-          phoneForm.setError("telephone", { message: "Aucun compte ALIMMA avec ce numéro. Vérifiez-le ou créez un compte." });
-        } else if (isNetworkOrServerError(error)) setServerError(true);
+        if (error.response?.status === 429) phoneForm.setError("telephone", { message: apiMessage(error, "Trop de demandes. Réessayez dans quelques minutes.") });
+        else if (isNetworkOrServerError(error)) setServerError(true);
       },
     });
   };
@@ -87,12 +69,15 @@ export default function ForgotPassword() {
   /* 3 · Nouveau mot de passe */
   const submitPassword = (data) => {
     setServerError(false);
-    setSameAsOld(false);
     reset.mutate({ reset_token: resetToken, password: data.password }, {
       onSuccess: () => goTo(4),
       onError: (error) => {
-        if (applyApiFieldErrors(error, pwdForm.setError, pwdForm.setFocus)) {
-          if (fieldError(error, "password")) setSameAsOld(true);
+        // Mot de passe trop courant ou trop proche du nom : message du serveur sous le champ.
+        if (applyApiFieldErrors(error, pwdForm.setError, pwdForm.setFocus)) return;
+        // Jeton expiré (10 min) ou déjà utilisé : il faut redemander un code.
+        if ([401, 403].includes(error.response?.status)) {
+          setCodeError("Ce code a expiré. Demandez-en un nouveau.");
+          goTo(2);
           return;
         }
         if (isNetworkOrServerError(error)) setServerError(true);
@@ -146,8 +131,7 @@ export default function ForgotPassword() {
     const { errors, touchedFields } = pwdForm.formState;
     const rules = [
       { label: "8 caractères minimum", ok: password.length >= 8 },
-      { label: "Au moins 1 chiffre", ok: /\d/.test(password) },
-      { label: "Différent de l’ancien mot de passe", ok: password.length > 0 && !sameAsOld },
+      { label: "Pas uniquement des chiffres", ok: password.length > 0 && !/^\d+$/.test(password) },
     ];
     const matches = touchedFields.confirmPassword && confirm && confirm === password;
     return (
