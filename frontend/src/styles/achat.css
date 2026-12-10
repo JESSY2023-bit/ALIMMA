@@ -3,7 +3,8 @@
    Uniquement des jetons du design system (index.css). */
 
 /* Panneau d'achat (colonne droite de la fiche annonce) */
-.purchase { display: grid; gap: 16px; padding: 24px; position: sticky; top: 96px; }
+/* Pas de « sticky » : le panneau recouvrait la carte vendeur placée dessous en défilant. */
+.purchase { display: grid; gap: 16px; padding: 24px; }
 .purchase__badges { display: flex; flex-wrap: wrap; gap: 8px; }
 .purchase__title { margin: 0; overflow-wrap: anywhere; }
 .purchase__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; }

@@ -1,0 +1,38 @@
+/* Profil public vendeur (D-015). Responsive de 320 px à l'ordinateur. */
+.vendeur { padding-bottom: 64px; }
+.vendeur__bandeau { padding: 16px 0; background: var(--marque-primaire); }
+.vendeur__bandeau .ui-crumb, .vendeur__bandeau .ui-crumb a { color: var(--violet-200); }
+.vendeur__bandeau .ui-crumb [aria-current] { color: var(--neutre-0); font-weight: 600; }
+.vendeur__corps { display: grid; gap: 24px; padding-top: 24px; }
+.vendeur__carte { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 24px; padding: 28px; }
+.vendeur__identite h1 { margin: 0 0 8px; font: 800 clamp(24px, 4vw, 34px)/1.15 var(--font-titre); overflow-wrap: anywhere; }
+.vendeur__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 0; color: var(--texte-secondaire); }
+.vendeur__meta > span { display: inline-flex; align-items: center; gap: 6px; }
+.vendeur__nouveau { padding: 2px 10px; border-radius: 999px; background: var(--violet-50); color: var(--marque-primaire); font-weight: 600; font-size: 14px; }
+.vendeur__actions { justify-self: end; }
+.vendeur__avis-bloc { display: grid; gap: 16px; padding: 24px; }
+.vendeur__avis-entete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.vendeur__avis-entete h2 { margin: 0; }
+.vendeur__note { display: flex; align-items: center; gap: 10px; }
+.vendeur__note strong { font: 800 32px/1 var(--font-titre); }
+.vendeur__note small { color: var(--texte-tertiaire); }
+.vendeur__info { margin: 0; color: var(--texte-secondaire); }
+.vendeur__avis-liste { display: grid; margin: 0; padding: 0; list-style: none; }
+.vendeur__avis { padding: 16px 0; border-top: 1px solid var(--neutre-200); }
+.vendeur__avis-tete { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.vendeur__avis-tete strong { display: block; overflow-wrap: anywhere; }
+.vendeur__avis-tete small { color: var(--texte-tertiaire); font-size: 13px; }
+.vendeur__avis p { margin: 10px 0 0; overflow-wrap: anywhere; }
+.vendeur__vide { display: grid; justify-items: center; gap: 12px; max-width: 760px; margin: 32px auto; padding: 48px 24px; text-align: center; }
+.vendeur__vide h1 { margin: 0; font: 800 clamp(24px, 4vw, 32px)/1.2 var(--font-titre); }
+.vendeur__vide p { margin: 0; max-width: 520px; color: var(--texte-secondaire); }
+.vendeur__vide-icone { display: grid; place-items: center; width: 88px; height: 88px; border-radius: var(--rayon-xl); background: var(--violet-50); color: var(--marque-primaire); }
+.vendeur__vide-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 8px; }
+@media (max-width: 720px) {
+  .vendeur__carte { grid-template-columns: auto minmax(0, 1fr); gap: 16px; padding: 20px; }
+  .vendeur__carte .ui-avatar { width: 72px; height: 72px; font-size: 24px; }
+  .vendeur__actions { grid-column: 1 / -1; justify-self: start; }
+  .vendeur__avis-tete { grid-template-columns: auto minmax(0, 1fr); }
+  .vendeur__avis-tete .ui-stars { grid-column: 2; }
+  .vendeur__vide-actions .ui-btn { width: 100%; }
+}

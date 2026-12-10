@@ -1,5 +1,6 @@
-// Carte vendeur de la fiche annonce. Pas de bouton « Suivre » : l'API ne dit pas si on suit
-// déjà un vendeur (écart noté dans FRONTEND_ECARTS.md).
+// Carte vendeur de la fiche annonce, avec un lien vers son profil public (D-015).
+// Pas de bouton « Suivre » : l'API ne dit pas si on suit déjà un vendeur (FRONTEND_ECARTS.md).
+import { Link } from 'react-router-dom';
 import { Icon } from '../ui/Icon';
 
 export default function SellerCard({ vendeur, vendeurNom }) {
@@ -20,6 +21,7 @@ export default function SellerCard({ vendeur, vendeurNom }) {
           </div>
         </div>
       </div>
+      <Link to={`/vendeurs/${vendeur.id}`} className="ui-btn ui-btn--secondary ui-btn--full">Voir le profil et les avis</Link>
     </div>
   );
 }

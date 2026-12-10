@@ -31,6 +31,7 @@ import PaiementCommande from "./pages/PaiementCommande";
 import NotFound from "./pages/NotFound";
 import Aide from "./pages/Aide";
 import Legal from "./pages/Legal";
+import ProfilVendeur from "./pages/ProfilVendeur";
 
 // Back-office : chargé à la demande (le site public ne télécharge pas le code ni le CSS de l'admin)
 const AdminRoute = lazy(() => import("./components/admin/AdminRoute"));
@@ -99,6 +100,7 @@ export default function App() {
                <Route path="/categorie/:slug" element={<SearchResults />} /> 
                <Route path="/recherche-carte" element={<SearchMap />} />
               {/* Aide (D-116) et pages légales (D-100) ; anciennes adresses redirigées. */}
+              <Route path="/vendeurs/:id" element={<ProfilVendeur />} />
               <Route path="/aide" element={<Aide />} />
               <Route path="/legal/:page" element={<Legal />} />
               <Route path="/cgu" element={<Navigate to="/legal/cgu" replace />} />

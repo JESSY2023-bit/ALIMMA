@@ -9,6 +9,7 @@ import "./index.css";
 import "./styles/tunnel-search.css";
 import "./styles/achat.css";
 import "./styles/aide.css";
+import "./styles/vendeur.css";
 
 const queryClient = new QueryClient({
   defaultOptions: {
