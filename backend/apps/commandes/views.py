@@ -24,7 +24,7 @@ from .serializers import (
     PanierSerializer,
 )
 from .etats import transitionner
-from .models import Commande, HistoriqueStatutCommande
+from .models import Commande, HistoriqueStatutCommande, ParametreSite
 from .permissions import PeutAcheter
 from .services_commandes import creer_commande, remettre
 from .services import construire_panier, enregistrer_contenu, frais_livraison, lire_contenu
@@ -183,6 +183,7 @@ class CommandesView(APIView):
             "annonce", "acheteur", "vendeur", "livraison", "code_promo"
         ).prefetch_related(
             "annonce__images",
+            "avis",
             Prefetch(
                 "historique_statuts",
                 queryset=HistoriqueStatutCommande.objects.select_related("acteur"),
@@ -237,6 +238,7 @@ def commande_visible_pour(utilisateur, commande_id):
         "annonce", "acheteur", "vendeur", "livraison", "code_promo"
     ).prefetch_related(
         "annonce__images",
+        "avis",
         Prefetch(
             "historique_statuts",
             queryset=HistoriqueStatutCommande.objects.select_related("acteur"),
@@ -360,9 +362,18 @@ class ParametresPublicsView(APIView):
         summary="Paramètres publics (frais, délais)",
     )
     def get(self, request):
-        """Frais de livraison par défaut et délais du cycle de commande."""
+        """Frais de livraison par défaut, délais du cycle de commande, liens légaux."""
+        # Liens réglés par l'administrateur (admin/parametres) ; null tant
+        # qu'ils ne sont pas renseignés.
+        liens = dict(
+            ParametreSite.objects.filter(cle__in=("cgu_url", "mentions_legales_url"))
+            .exclude(valeur="")
+            .values_list("cle", "valeur")
+        )
         return Response(
             {
+                "cgu_url": liens.get("cgu_url"),
+                "mentions_legales_url": liens.get("mentions_legales_url"),
                 "frais_livraison_fcfa": frais_livraison(),
                 "delai_paiement_minutes": settings.PAIEMENT_EXPIRATION_MINUTES,
                 "delai_reponse_vendeur_heures": 24,

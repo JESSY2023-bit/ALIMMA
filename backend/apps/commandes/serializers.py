@@ -120,6 +120,13 @@ class CommandeSerializer(serializers.ModelSerializer):
     annonce_titre = serializers.CharField(source="annonce.titre", read_only=True)
     annonce_vignette = serializers.SerializerMethodField()
     vendeur_nom = serializers.CharField(source="vendeur.nom", read_only=True)
+    # L'acheteur a-t-il déjà noté cette commande ? Évite au front de proposer
+    # un avis qui serait refusé (409 REVIEW_EXISTS).
+    avis_laisse = serializers.SerializerMethodField()
+
+    def get_avis_laisse(self, commande) -> bool:
+        """Lu sur les avis préchargés par les vues (une seule requête par liste)."""
+        return any(True for _ in commande.avis.all())
 
     def get_annonce_vignette(self, commande) -> str | None:
         """Vignette de la première image de l'annonce (ou l'image si ancienne)."""
@@ -151,6 +158,7 @@ class CommandeSerializer(serializers.ModelSerializer):
             "annonce_vignette",
             "vendeur_id",
             "vendeur_nom",
+            "avis_laisse",
             "montant_produit",
             "montant_reduction",
             "code_promo",

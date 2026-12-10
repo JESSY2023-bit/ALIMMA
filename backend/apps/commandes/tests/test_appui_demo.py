@@ -74,3 +74,34 @@ def test_code_otp_demo_seulement_avec_sms_simules(settings):
     # Double contrôle : même si le réglage traîne, de vrais SMS l'ignorent.
     settings.SMS_PROVIDER = "http"
     assert APIClient().get(reverse("parametres-publics")).json()["otp_code_demo"] is None
+
+
+@pytest.mark.django_db
+def test_liens_legaux_publics():
+    assert APIClient().get(reverse("parametres-publics")).json()["cgu_url"] is None
+    ParametreSite.objects.create(cle="cgu_url", valeur="https://alimma.cm/cgu")
+
+    corps = APIClient().get(reverse("parametres-publics")).json()
+
+    assert corps["cgu_url"] == "https://alimma.cm/cgu"
+    assert corps["mentions_legales_url"] is None
+
+
+@pytest.mark.django_db
+def test_commande_indique_si_l_avis_est_laisse(acteurs):  # noqa: F811
+    from apps.avis.services import laisser_avis
+    from apps.paiements.tests.test_sequestre import terminer
+
+    commande = commande_payee(acteurs)
+    terminer(commande)
+    url = reverse("commande-detail", args=[commande.id])
+    client = APIClient()
+    assert client.get(url, **headers(commande.acheteur)).json()["avis_laisse"] is False
+
+    commande.refresh_from_db()
+    laisser_avis(commande=commande, acheteur=commande.acheteur, note=5)
+
+    assert client.get(url, **headers(commande.acheteur)).json()["avis_laisse"] is True
+    liste = client.get(reverse("commandes"), **headers(commande.acheteur)).json()
+    lignes = liste["results"] if isinstance(liste, dict) else liste
+    assert lignes[0]["avis_laisse"] is True

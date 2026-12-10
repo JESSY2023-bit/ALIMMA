@@ -559,6 +559,7 @@ Ce qui est en place, et ce qu'il ne faut pas casser :
 
 | Date | Tâche | Résumé |
 |---|---|---|
+| 10/12/2026 | Écarts front (suite) | `avis_laisse` dans la commande ; `cgu_url` et `mentions_legales_url` dans `parametres/publics` ; les 18 routes du contrat prévues pour V1.1, V1.2 ou V2 sont marquées `x-livraison` et « [Non livré — version] » dans `openapi.yaml`. |
 | 10/12/2026 | Profil public vendeur | Filtre `vendeur_id` sur `GET annonces` ; suivre un vendeur (`POST/DELETE follows/{vendeur_id}`, table `follows`, idempotent) ; profil public avec `nb_annonces_actives`, `nb_abonnes` et `est_suivi` (null si anonyme). |
 | 10/12/2026 | Écarts front | `GET categories` public, `GET annonces/{id}/contact` (téléphone et WhatsApp, compte vérifié, 30 par jour), `serie_commandes` dans les statistiques (courbe D-020). |
 | 10/12/2026 | Promotions et montants en attente | Gestion des codes promo globaux par l'administrateur (liste, création, fin, suppression d'un code jamais utilisé) ; statistiques : reversements et remboursements en attente de confirmation. |

@@ -374,6 +374,7 @@ components:
         annonce_titre: { type: string }
         annonce_vignette: { type: string, nullable: true, description: Vignette 400 px de la première image de l'annonce. }
         vendeur_nom: { type: string }
+        avis_laisse: { type: boolean, description: "L'acheteur a déjà noté cette commande." }
         vendeur_id: { type: integer }
         montant_produit: { type: integer, description: Prix brut de l'annonce en FCFA. }
         montant_reduction: { type: integer, description: Réduction appliquée en FCFA. }
@@ -1155,16 +1156,18 @@ paths:
 
   /v1/annonces/{id}/commentaires:
     get:
+      x-livraison: "V1.2 (non livré)"
       tags: [Social]
-      summary: Lister les commentaires publics d'une annonce
+      summary: "[Non livré — V1.2] Lister les commentaires publics d'une annonce"
       security: []
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer } }
       responses:
         '200': { description: Liste des commentaires }
     post:
+      x-livraison: "V1.2 (non livré)"
       tags: [Social]
-      summary: Poster un commentaire public / une question sous une annonce
+      summary: "[Non livré — V1.2] Poster un commentaire public / une question sous une annonce"
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer } }
       requestBody:
@@ -1180,8 +1183,9 @@ paths:
   # -------------------------------------------------------------- ENCHÈRES
   /v1/annonces/{id}/encheres/offres:
     post:
+      x-livraison: "V2 (non livré)"
       tags: [Enchères]
-      summary: Placer une offre sur une enchère en cours
+      summary: "[Non livré — V2] Placer une offre sur une enchère en cours"
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer } }
       requestBody:
@@ -1195,8 +1199,9 @@ paths:
         '201': { description: Offre enregistrée }
         '409': { description: "Montant inférieur au minimum requis (prix actuel + pas d'enchère)" }
     get:
+      x-livraison: "V2 (non livré)"
       tags: [Enchères]
-      summary: Historique des offres d'une enchère
+      summary: "[Non livré — V2] Historique des offres d'une enchère"
       security: []
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer } }
@@ -1224,6 +1229,8 @@ paths:
                   delai_reponse_vendeur_heures: { type: integer }
                   delai_confirmation_heures: { type: integer }
                   delai_reponse_litige_heures: { type: integer }
+                  cgu_url: { type: string, nullable: true, description: "Lien des CGU (réglé dans admin/parametres), null si vide." }
+                  mentions_legales_url: { type: string, nullable: true }
                   otp_code_demo:
                     type: string
                     nullable: true
@@ -1571,8 +1578,9 @@ paths:
 
   /v1/paiements/{id}/confirmer-especes:
     post:
+      x-livraison: "V1.1 (non livré)"
       tags: [Paiements]
-      summary: Confirmer la réception du paiement en espèces (rôle Livreur)
+      summary: "[Non livré — V1.1] Confirmer la réception du paiement en espèces (rôle Livreur)"
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer } }
       responses:
@@ -1581,8 +1589,9 @@ paths:
   # -------------------------------------------------------------- LIVRAISON
   /v1/livreur/colis:
     get:
+      x-livraison: "V1.1 (non livré)"
       tags: [Livraison]
-      summary: Liste des colis assignés au livreur connecté
+      summary: "[Non livré — V1.1] Liste des colis assignés au livreur connecté"
       parameters:
         - name: statut
           in: query
@@ -1592,8 +1601,9 @@ paths:
 
   /v1/livreur/colis/{id}/scan:
     post:
+      x-livraison: "V1.2 (non livré)"
       tags: [Livraison]
-      summary: Scanner le QR code d'un colis pour faire progresser son statut
+      summary: "[Non livré — V1.2] Scanner le QR code d'un colis pour faire progresser son statut"
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer } }
       requestBody:
@@ -1607,8 +1617,9 @@ paths:
 
   /v1/livreur/colis/{id}/statut:
     patch:
+      x-livraison: "V1.1 (non livré)"
       tags: [Livraison]
-      summary: Mettre à jour manuellement le statut d'un colis
+      summary: "[Non livré — V1.1] Mettre à jour manuellement le statut d'un colis"
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer } }
       requestBody:
@@ -1764,13 +1775,15 @@ paths:
 
   /v1/alertes:
     get:
+      x-livraison: "V1.2 (non livré)"
       tags: [Social]
-      summary: Lister mes alertes de recherche
+      summary: "[Non livré — V1.2] Lister mes alertes de recherche"
       responses:
         '200': { description: Liste des alertes }
     post:
+      x-livraison: "V1.2 (non livré)"
       tags: [Social]
-      summary: Créer une alerte personnalisée (mots-clés / ville / catégorie)
+      summary: "[Non livré — V1.2] Créer une alerte personnalisée (mots-clés / ville / catégorie)"
       requestBody:
         content:
           application/json:
@@ -1785,8 +1798,9 @@ paths:
 
   /v1/parrainage/mon-code:
     get:
+      x-livraison: "V1.2 (non livré)"
       tags: [Social]
-      summary: Récupérer mon code de parrainage et mes points cumulés
+      summary: "[Non livré — V1.2] Récupérer mon code de parrainage et mes points cumulés"
       responses:
         '200': { description: Code + statistiques de parrainage }
 
@@ -1868,15 +1882,17 @@ paths:
   # -------------------------------------------------------------- VENDEUR PRO
   /v1/vendeur/boutique:
     patch:
+      x-livraison: "V2 (non livré)"
       tags: [Vendeur Pro]
-      summary: Personnaliser sa boutique (logo, bannière, description)
+      summary: "[Non livré — V2] Personnaliser sa boutique (logo, bannière, description)"
       responses:
         '200': { description: Boutique mise à jour }
 
   /v1/vendeur/annonces/import:
     post:
+      x-livraison: "V2 (non livré)"
       tags: [Vendeur Pro]
-      summary: Importer un lot d'annonces via fichier CSV/Excel (max 500 lignes)
+      summary: "[Non livré — V2] Importer un lot d'annonces via fichier CSV/Excel (max 500 lignes)"
       requestBody:
         content:
           multipart/form-data:
@@ -1889,8 +1905,9 @@ paths:
 
   /v1/vendeur/commandes/export:
     get:
+      x-livraison: "V2 (non livré)"
       tags: [Vendeur Pro]
-      summary: Exporter les commandes de la boutique (CSV) pour la comptabilité
+      summary: "[Non livré — V2] Exporter les commandes de la boutique (CSV) pour la comptabilité"
       parameters:
         - name: date_debut
           in: query
@@ -1907,8 +1924,9 @@ paths:
 
   /v1/vendeur/statistiques:
     get:
+      x-livraison: "V2 (non livré)"
       tags: [Vendeur Pro]
-      summary: Statistiques avancées (ventes, CA, taux de conversion, provenance)
+      summary: "[Non livré — V2] Statistiques avancées (ventes, CA, taux de conversion, provenance)"
       parameters:
         - name: periode
           in: query
@@ -1918,13 +1936,15 @@ paths:
 
   /v1/vendeur/promotions:
     get:
+      x-livraison: "V2 (non livré)"
       tags: [Vendeur Pro]
-      summary: Lister mes codes promo boutique
+      summary: "[Non livré — V2] Lister mes codes promo boutique"
       responses:
         '200': { description: Liste des codes promo }
     post:
+      x-livraison: "V2 (non livré)"
       tags: [Vendeur Pro]
-      summary: Créer un code promo boutique
+      summary: "[Non livré — V2] Créer un code promo boutique"
       requestBody:
         content:
           application/json:
@@ -2190,8 +2210,9 @@ paths:
 
   /v1/moderation/commentaires/{id}:
     delete:
+      x-livraison: "V1.2 (non livré)"
       tags: [Modération]
-      summary: Masquer / supprimer un commentaire inapproprié
+      summary: "[Non livré — V1.2] Masquer / supprimer un commentaire inapproprié"
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer } }
       responses:
