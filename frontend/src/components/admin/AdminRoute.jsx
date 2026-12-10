@@ -1,12 +1,16 @@
-// src/components/admin/AdminRoute.jsx — réserve /admin/* aux administrateurs
+// src/components/admin/AdminRoute.jsx — réserve /admin/* à l'équipe : administrateurs
+// (tout le back-office) et modérateurs (écrans de modération seulement, via adminSeulement).
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import "../../styles/admin.css";
 import { Icon, Spinner } from "../ui";
 import { useAuthContext } from "../../hooks/useAuthContext";
-// ✅ On importe ADMIN_ROLES (avec un S) au lieu de ADMIN_ROLE
-import { ADMIN_ROLES, roleMeta } from "../../config/admin";
+import { BACKOFFICE_ROLES, estAdmin, roleMeta } from "../../config/admin";
 
-export default function AdminRoute() {
+/**
+ * adminSeulement : la route enfant est réservée aux administrateurs ; un
+ * modérateur est renvoyé vers la file des litiges.
+ */
+export default function AdminRoute({ adminSeulement = false }) {
   const { user, isAuthenticated, isLoading } = useAuthContext();
   const location = useLocation();
 
@@ -18,9 +22,11 @@ export default function AdminRoute() {
   // Non connecté → /login, avec retour vers la page demandée
   if (!isAuthenticated) return <Navigate to="/login" state={{ from: location }} replace />;
 
-  // Connecté mais pas administrateur
-  // ✅ On utilise .includes() pour vérifier si le rôle est dans le tableau ["admin", "administrateur"]
-  if (!ADMIN_ROLES.includes(user?.role)) {
+  // Modérateur sur un écran réservé aux administrateurs
+  if (adminSeulement && !estAdmin(user?.role)) return <Navigate to="/admin/litiges" replace />;
+
+  // Connecté mais ni administrateur ni modérateur
+  if (!BACKOFFICE_ROLES.includes(user?.role)) {
     return (
       <div className="adm-fullscreen">
         <section className="adm-forbidden" aria-labelledby="adm-forbidden-title">

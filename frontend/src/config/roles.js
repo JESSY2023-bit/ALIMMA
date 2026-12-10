@@ -11,7 +11,7 @@ export const ROLES = {
 
 export const ROLE_HOME = {
   administrateur: '/admin',
-  moderateur: '/',
+  moderateur: '/admin/litiges',
   vendeur_pro: '/',
   livreur: '/',
   utilisateur: '/',

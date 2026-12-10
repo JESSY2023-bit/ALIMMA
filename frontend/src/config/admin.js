@@ -1,6 +1,10 @@
 // src/config/admin.js — constantes du back-office (une seule source de vérité)
 
-export const ADMIN_ROLES = ["admin", "administrateur"]; 
+export const ADMIN_ROLES = ["admin", "administrateur"];
+// Le back-office s'ouvre aussi aux modérateurs, limités aux écrans de modération.
+export const MODERATION_ROLES = ["moderateur"];
+export const BACKOFFICE_ROLES = [...ADMIN_ROLES, ...MODERATION_ROLES];
+export const estAdmin = (role) => ADMIN_ROLES.includes(role);
 
 /**
  * Données de démonstration. Ces écrans n'ont pas (encore) d'endpoint dans l'API :
@@ -16,22 +20,29 @@ export const MOCK = {
 };
 
 /* ---------- Navigation ---------- */
+// `moderation: true` : visible aussi par un modérateur. Les autres entrées sont réservées aux administrateurs.
 export const ADMIN_NAV = [
   { to: "/admin", end: true, label: "Tableau de bord", icon: "dashboard" },
   { to: "/admin/utilisateurs", label: "Utilisateurs", icon: "group" },
   { to: "/admin/categories", label: "Catégories", icon: "category" },
-  { to: "/admin/moderation", label: "Modération", icon: "fact_check" },
+  { to: "/admin/moderation", label: "Annonces à modérer", icon: "fact_check", moderation: true },
+  { to: "/admin/litiges", label: "Litiges", icon: "gavel", moderation: true },
+  { to: "/admin/signalements", label: "Signalements", icon: "flag", moderation: true },
   { to: "/admin/promotions", label: "Promotions", icon: "sell" },
   { to: "/admin/journal", label: "Journal des modérateurs", icon: "history" },
   { to: "/admin/parametres", label: "Paramètres", icon: "settings" },
 ];
+
+/** Entrées de navigation visibles pour un rôle. */
+export const navPourRole = (role) => (estAdmin(role) ? ADMIN_NAV : ADMIN_NAV.filter((i) => i.moderation));
 
 /** Titre de page (barre mobile + fil d'Ariane) selon le chemin. */
 export const ADMIN_TITLES = {
   "/admin": "Tableau de bord",
   "/admin/utilisateurs": "Utilisateurs",
   "/admin/categories": "Catégories",
-  "/admin/moderation": "Modération",
+  "/admin/moderation": "Annonces à modérer",
+  "/admin/litiges": "Litiges",
   "/admin/promotions": "Promotions",
   "/admin/journal": "Journal des modérateurs",
   "/admin/parametres": "Paramètres",

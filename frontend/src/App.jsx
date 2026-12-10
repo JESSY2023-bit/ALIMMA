@@ -37,6 +37,8 @@ const AdminPromotions = lazy(() => import("./pages/admin/Promotions"));
 const AdminModerationLog = lazy(() => import("./pages/admin/ModerationLog"));
 const AdminSettings = lazy(() => import("./pages/admin/Settings"));
 const AdminPlaceholder = lazy(() => import("./pages/admin/Placeholder"));
+const AdminLitiges = lazy(() => import("./pages/admin/Litiges"));
+const AdminSignalements = lazy(() => import("./pages/admin/Signalements"));
 
 export default function App() {
   return (
@@ -50,18 +52,23 @@ export default function App() {
               <Route path="/register" element={<Register />} />
             </Route>
 
-            {/* BACK-OFFICE (admin uniquement) — son propre cadre, sans navbar ni footer du site */}
+            {/* BACK-OFFICE (administrateurs, et modérateurs pour la modération) — son propre cadre, sans navbar ni footer du site */}
             <Route path="/admin" element={<AdminRoute />}>
               <Route element={<AdminLayout />}>
-                <Route index element={<AdminDashboard />} />
-                <Route path="utilisateurs" element={<AdminUsers />} />
-                <Route path="categories" element={<AdminCategories />} />
+                {/* Modération : modérateurs et administrateurs */}
                 <Route path="moderation" element={<AdminModeration />} />
-                <Route path="promotions" element={<AdminPromotions />} />
-                <Route path="journal" element={<AdminModerationLog />} />
-                <Route path="parametres" element={<AdminSettings />} />
-                <Route path="signalements" element={<AdminPlaceholder title="Signalements" icon="flag">La gestion des signalements arrive bientôt.</AdminPlaceholder>} />
-                <Route path="commandes" element={<AdminPlaceholder title="Commandes" icon="receipt_long">Le suivi des commandes et des litiges arrive bientôt.</AdminPlaceholder>} />
+                <Route path="litiges" element={<AdminLitiges />} />
+                <Route path="signalements" element={<AdminSignalements />} />
+                {/* Administration : administrateurs seulement */}
+                <Route element={<AdminRoute adminSeulement />}>
+                  <Route index element={<AdminDashboard />} />
+                  <Route path="utilisateurs" element={<AdminUsers />} />
+                  <Route path="categories" element={<AdminCategories />} />
+                  <Route path="promotions" element={<AdminPromotions />} />
+                  <Route path="journal" element={<AdminModerationLog />} />
+                  <Route path="parametres" element={<AdminSettings />} />
+                  <Route path="commandes" element={<AdminPlaceholder title="Commandes" icon="receipt_long">Le suivi des commandes arrive bientôt.</AdminPlaceholder>} />
+                </Route>
                 <Route path="*" element={<AdminPlaceholder title="Page introuvable" icon="search_off">Cette page n’existe pas dans le back-office.</AdminPlaceholder>} />
               </Route>
             </Route>
