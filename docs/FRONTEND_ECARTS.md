@@ -6,7 +6,7 @@ route réelle du backend (`docs/openapi.yaml`, branche `backend-update`).
 Règle : le front n'invente aucune route. Il affiche un état neutre, ou il code
 contre le contrat prévu quand celui-ci est écrit.
 
-Mis à jour le 10/12/2026 (backend jusqu'aux promotions globales, commit a513f8a).
+Mis à jour le 10/12/2026 (backend jusqu'au message « Ce code existe déjà. », commit cf8d677).
 
 ## Résolus
 
@@ -20,6 +20,8 @@ Mis à jour le 10/12/2026 (backend jusqu'aux promotions globales, commit a513f8a
 | Tableau de bord, paramètres, journal admin (D-022 à D-025). | D2 : `GET /v1/admin/statistiques`, `GET/PATCH /v1/admin/parametres`, `GET /v1/admin/journal` et `/v1/admin/moderateurs/{id}/journal` ; écrans réécrits sur ces routes, données fictives retirées. |
 | Promotions globales (D-117). | a513f8a : `GET/POST /v1/admin/promotions`, `POST …/{id}/terminer`, `DELETE …/{id}` (409 `PROMO_USED` → proposer « Terminer ») ; écran branché, plus aucune donnée fictive dans le back-office. |
 | Remboursements et reversements à 0 au tableau de bord. | Montants confirmés par la tâche planifiée `suivre_sequestre` : la démo locale doit lancer `worker` et `scheduler`. a513f8a ajoute `rembourse_en_attente_fcfa` et `reverse_en_attente_fcfa`, affichés à côté. |
+| Liste des utilisateurs limitée à 20 (D-021). | `GET /v1/admin/utilisateurs` est paginé (`page`, `next`) : le back-office lit toutes les pages, jusqu'à 1 000 comptes (au-delà, passer à une pagination côté serveur). |
+| Code promo en double : message Django par défaut. | cf8d677 : 422 `details.code = ["Ce code existe déjà."]`, sans tenir compte de la casse ; affiché sous le champ « Code ». |
 | Compte suspendu (D-069). | D1 : 403 `ACCOUNT_SUSPENDED` quand le mot de passe est juste ; message dédié sur la page de connexion. |
 
 ## Non bloquants
@@ -33,5 +35,4 @@ Mis à jour le 10/12/2026 (backend jusqu'aux promotions globales, commit a513f8a
 | Preuve d'achat | D-122 | Pas de route. | Non affichée. |
 | Consentement CGU horodaté | D-123 | Pas de route. | Simple lien vers les CGU dans le tunnel. |
 | TVA | — | Hors MVP. | Non affichée. |
-| Liste des utilisateurs paginée | D-021 | `GET /v1/admin/utilisateurs` renvoie 20 comptes par page. | Le back-office lit la première page seulement (suffisant au MVP). |
 | Courbe des commandes dans le temps | D-020 | Les statistiques sont des totaux par période, sans série jour par jour. | Répartition des commandes par statut à la place de la courbe. |

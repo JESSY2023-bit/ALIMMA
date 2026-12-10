@@ -8,7 +8,7 @@
 //      puis l'écran d'attente /commandes/{id}/paiement interroge le statut.
 //   3. Paiement à la livraison : la commande attend directement le vendeur.
 import { useState } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useAnnonceDetail } from '../hooks/useAnnonceDetail';
@@ -19,6 +19,7 @@ import { payerCommande } from '../services/paiements';
 import { numeroPaiementSchema, remiseSchema } from '../schemas/checkoutSchema';
 import { Button, Icon, Input, Logo } from '../components/ui';
 import { raisonBlocageAchat } from '../utils/achat';
+import AnnonceIndisponible from '../components/annonce/AnnonceIndisponible';
 import { fixImageUrl } from '../utils/image';
 import { apiCode, apiMessage, fieldError } from '../utils/apiErrors';
 import {
@@ -47,7 +48,7 @@ export default function Checkout() {
   const { annonceId } = useParams();
   const navigate = useNavigate();
   const { user, peutAcheter } = useAuthContext();
-  const { data: annonce, isLoading, isError } = useAnnonceDetail(annonceId);
+  const { data: annonce, isLoading, isError, error, refetch } = useAnnonceDetail(annonceId);
   const creerCommande = useCreerCommande();
   // Frais de livraison et délais du site (GET /parametres/publics, sans connexion).
   const { data: parametres } = useParametresPublics();
@@ -80,7 +81,8 @@ export default function Checkout() {
   const modeRemise = watch('mode_remise');
 
   if (isLoading) return <div className="tn tn--center"><p>Chargement de votre commande…</p></div>;
-  if (isError || !annonce) return <Navigate to="/" replace />;
+  // Annonce réservée, vendue ou retirée entre-temps : on l'explique au lieu de renvoyer à l'accueil.
+  if (isError || !annonce) return <AnnonceIndisponible error={error} onRetry={refetch} />;
 
   const blocage = raisonBlocageAchat(annonce, user, peutAcheter);
   const estMomo = method !== 'cod';

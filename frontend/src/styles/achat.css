@@ -163,7 +163,7 @@
 .hero-banner__champ { display: flex; align-items: center; flex: 1; min-width: 0; padding-left: 12px; color: var(--texte-tertiaire); }
 .hero-banner__champ input { flex: 1; min-width: 0; min-height: 40px; padding: 0 12px; border: 0; outline: none; background: transparent; color: var(--texte-principal); font: 400 16px/24px var(--font-corps); }
 .hero-banner__deco { position: relative; z-index: 1; flex: none; display: grid; place-items: center; width: 200px; height: 200px; border-radius: 50%; background: rgba(255, 255, 255, 0.1); }
-.hero-banner__deco .material-symbols-rounded { opacity: 0.8; }
+.hero-banner__deco .ui-icon { opacity: 0.8; }
 /* La bannière réagit à SA largeur (pas à celle de l'écran) : sur grand écran elle est
    dans la colonne du milieu, donc parfois aussi étroite que sur tablette. */
 .hero-banner { container-type: inline-size; }
@@ -224,3 +224,11 @@
   .pub-panel { padding: 16px; }
   .pub-actions .ui-btn { width: 100%; white-space: normal; }
 }
+
+/* ---------- Annonce indisponible (fiche et tunnel d'achat) ---------- */
+.annonce-indispo { display: grid; justify-items: center; gap: 12px; max-width: 520px; margin: 0 auto; padding-block: 64px; text-align: center; }
+.annonce-indispo > .ui-icon { color: var(--neutre-400); }
+.annonce-indispo h1 { margin: 0; }
+.annonce-indispo p { margin: 0; color: var(--texte-secondaire); }
+.annonce-indispo__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 12px; }
+@media (max-width: 480px) { .annonce-indispo { padding-block: 40px; } .annonce-indispo__actions .ui-btn { width: 100%; } }

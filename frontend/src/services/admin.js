@@ -16,9 +16,18 @@ export const ENDPOINTS = {
 const asList = (body) => (Array.isArray(body) ? body : body?.results ?? body?.data ?? []);
 
 /* ===================== Utilisateurs (GET /v1/admin/utilisateurs) ===================== */
+// L'API renvoie 20 comptes par page ({count, next, results}). L'écran calcule des compteurs
+// par rôle et « nouveaux cette semaine » sur tous les comptes : on lit donc toutes les pages,
+// dans la limite de 50 (1 000 comptes, large pour le MVP ; au-delà, passer à une pagination serveur).
+const MAX_PAGES_UTILISATEURS = 50;
 export async function fetchUsers({ q = "", role } = {}) {
-  const { data } = await api.get("/admin/utilisateurs", { params: { q: q || undefined, role: role || undefined } });
-  return parseOr(adminUsersSchema, asList(data), "utilisateurs");
+  const comptes = [];
+  for (let page = 1; page <= MAX_PAGES_UTILISATEURS; page += 1) {
+    const { data } = await api.get("/admin/utilisateurs", { params: { q: q || undefined, role: role || undefined, page } });
+    comptes.push(...asList(data));
+    if (!data?.next) break;
+  }
+  return parseOr(adminUsersSchema, comptes, "utilisateurs");
 }
 
 /** PATCH /v1/admin/utilisateurs/{id}/role — { role } */

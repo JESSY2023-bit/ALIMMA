@@ -4,13 +4,14 @@ import AnnonceGallery from '../components/annonce/AnnonceGallery';
 import PurchasePanel from '../components/annonce/PurchasePanel';
 import SignalerAnnonce from '../components/annonce/SignalerAnnonce';
 import SellerCard from '../components/annonce/SellerCard';
+import AnnonceIndisponible from '../components/annonce/AnnonceIndisponible';
 import AnnonceCard from '../components/home/AnnonceCard';
 import SearchBar from '../components/ui/SearchBar';
 import { Icon } from '../components/ui/Icon';
 
 export default function AnnonceDetail() {
   const { id } = useParams();
-  const { data: annonce, isLoading, isError } = useAnnonceDetail(id);
+  const { data: annonce, isLoading, isError, error, refetch } = useAnnonceDetail(id);
   const { data: similarData } = useSimilarAnnonces(annonce?.categorie_id, id);
 
   // Le GET de la fiche compte déjà la vue côté backend : pas d'appel en double.
@@ -25,15 +26,7 @@ export default function AnnonceDetail() {
     );
   }
   
-  if (isError || !annonce) {
-    return (
-      <div className="site-wrap page" style={{ textAlign: 'center', padding: '80px' }}>
-        <Icon name="search_off" size={48} style={{ color: 'var(--neutre-300)' }} />
-        <h2 className="t-h3" style={{ marginTop: '16px' }}>Annonce introuvable ou expirée.</h2>
-        <Link to="/" className="ui-btn ui-btn--primary" style={{ marginTop: '24px' }}>Retour à l'accueil</Link>
-      </div>
-    );
-  }
+  if (isError || !annonce) return <AnnonceIndisponible error={error} onRetry={refetch} />;
 
   return (
     <div className="site-wrap page">
