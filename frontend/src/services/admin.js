@@ -1,10 +1,8 @@
 // src/services/admin.js — appels API du back-office
-//  • RÉEL : utilisateurs, catégories, file de modération, statistiques, paramètres et
-//    journal (D2, docs/openapi.yaml de backend-update).
-//  • DÉMO : promotions (la liste n'a pas de route) → flag MOCK.promotions de src/config/admin.js.
+//  Tout est branché sur l'API réelle (docs/openapi.yaml de backend-update) : utilisateurs,
+//  catégories, file de modération, statistiques, paramètres, journal et promotions (D2).
 import { api } from "./api";
-import { MOCK, PAGE_SIZES } from "../config/admin";
-import * as mock from "./adminMock";
+import { PAGE_SIZES } from "../config/admin";
 import { adminCategoriesSchema, adminCategoryRootSchema, adminUserSchema, adminUsersSchema, moderationListingsSchema, parseOr } from "../schemas/adminApiSchema";
 
 export const ENDPOINTS = {
@@ -97,23 +95,46 @@ export async function fetchStatistiques({ du, au } = {}) {
 }
 
 /* ===================== Promotions globales ===================== */
+/**
+ * API → écran : { id, code, pct, montant, start, end (AAAA-MM-JJ), uses, usageMax, actif }.
+ * debut/fin arrivent en date-heure ; seule la date sert à l'affichage et au statut.
+ */
+const versPromo = (p) => ({
+  id: p.id,
+  code: p.code,
+  pct: p.reduction_pct != null ? Number(p.reduction_pct) : null,
+  montant: p.reduction_montant != null ? Number(p.reduction_montant) : null,
+  start: String(p.debut ?? "").slice(0, 10),
+  end: String(p.fin ?? "").slice(0, 10),
+  uses: p.usage_actuel ?? 0,
+  usageMax: p.usage_max ?? null,
+  actif: p.est_actif !== false,
+});
+
+/** GET /v1/admin/promotions : toutes les pages ({ count, results }), du plus récent au plus ancien. */
 export async function fetchPromotions() {
-  if (MOCK.promotions) return mock.fetchPromotions();
-  const { data } = await api.get(ENDPOINTS.promotions);
-  return asList(data);
+  const promos = [];
+  for (let page = 1; page <= 20; page += 1) {
+    const { data } = await api.get(ENDPOINTS.promotions, { params: { page } });
+    promos.push(...asList(data));
+    if (!data?.next) break;
+  }
+  return promos.map(versPromo);
 }
-export async function createPromotion(payload) {
-  if (MOCK.promotions) return mock.createPromotion(payload);
-  const { data } = await api.post(ENDPOINTS.promotions, payload);
-  return data;
+/** POST { code, reduction_pct, date_debut, date_fin, usage_max? } → 201 ; 422 sur le champ fautif. */
+export async function createPromotion({ code, pct, start, end, usageMax }) {
+  const { data } = await api.post(ENDPOINTS.promotions, {
+    code, reduction_pct: pct, date_debut: start, date_fin: end, usage_max: usageMax || undefined,
+  });
+  return versPromo(data);
 }
+/** POST /terminer : idempotent. */
 export async function endPromotion(id) {
-  if (MOCK.promotions) return mock.endPromotion(id);
   const { data } = await api.post(`${ENDPOINTS.promotions}/${id}/terminer`, {});
   return data;
 }
+/** DELETE : 204, ou 409 PROMO_USED si le code a déjà servi (il faut alors le terminer). */
 export async function deletePromotion(id) {
-  if (MOCK.promotions) return mock.deletePromotion(id);
   await api.delete(`${ENDPOINTS.promotions}/${id}`);
   return null;
 }

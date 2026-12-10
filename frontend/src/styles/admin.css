@@ -298,7 +298,7 @@
 .adm-codeinput input { font-family: var(--font-titre); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 .adm-dates { display: grid; grid-template-columns: 1fr 1fr; gap: var(--espace-3); }
 .adm-rowmenu { position: relative; }
-.adm-rowmenu__list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 220px; padding: 6px; background: var(--neutre-0); border: 1px solid var(--neutre-200); border-radius: var(--rayon-md); box-shadow: var(--ombre-2); }
+.adm-rowmenu__list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 75; /* au-dessus des barres collantes du bas (70), sous les formulaires plein écran (80) */ min-width: 220px; padding: 6px; background: var(--neutre-0); border: 1px solid var(--neutre-200); border-radius: var(--rayon-md); box-shadow: var(--ombre-2); }
 .adm-rowmenu__list button { display: flex; align-items: center; gap: var(--espace-3); width: 100%; min-height: 40px; padding: 0 var(--espace-3); border: 0; border-radius: var(--rayon-sm); background: transparent; font: 500 14px/1 var(--font-corps); text-align: left; }
 .adm-rowmenu__list button:hover { background: var(--violet-50); }
 .adm-rowmenu__list button[data-danger] { color: var(--etat-erreur); }
@@ -375,3 +375,5 @@
 .adm-settings { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
 .adm-setting { display: flex; flex-direction: column; gap: 12px; }
 .adm-actions-end { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+.adm-attente { font-weight: 500; color: var(--etat-alerte); }

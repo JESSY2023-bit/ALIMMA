@@ -73,8 +73,9 @@ function Activite({ s, texte }) {
   const argent = [
     { label: "Encaissé (paiements bloqués)", valeur: s.volume_paye_fcfa },
     { label: "Commissions ALIMMA", valeur: s.commissions_fcfa },
-    { label: "Reversé aux vendeurs", valeur: s.reverse_vendeurs_fcfa },
-    { label: "Remboursé aux acheteurs", valeur: s.rembourse_fcfa },
+    // « en attente » : opération lancée, pas encore confirmée par l'opérateur Mobile Money.
+    { label: "Reversé aux vendeurs", valeur: s.reverse_vendeurs_fcfa, attente: s.reverse_en_attente_fcfa },
+    { label: "Remboursé aux acheteurs", valeur: s.rembourse_fcfa, attente: s.rembourse_en_attente_fcfa },
   ];
   return (
     <Panel className="adm-card adm-stack">
@@ -100,7 +101,12 @@ function Activite({ s, texte }) {
       )}
       <hr className="sep" />
       <dl className="adm-argent">
-        {argent.map((a) => <div key={a.label}><dt>{a.label}</dt><dd>{fcfa(a.valeur)}</dd></div>)}
+        {argent.map((a) => (
+          <div key={a.label}>
+            <dt>{a.label}</dt>
+            <dd>{fcfa(a.valeur)}{a.attente > 0 && <small className="adm-attente"> + {fcfa(a.attente)} en attente</small>}</dd>
+          </div>
+        ))}
         <div><dt>Litiges sur la période</dt><dd>{formatNumber(s.nb_litiges)} · {String(Math.round((s.taux_litiges ?? 0) * 1000) / 10).replace(".", ",")} % des remises</dd></div>
       </dl>
     </Panel>

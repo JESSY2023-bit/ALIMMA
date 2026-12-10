@@ -29,6 +29,7 @@ export const fmtDateTime = (value) => {
 
 /** Statut d'une promotion selon ses dates : « programmee » | « active » | « terminee ». */
 export const promoStatus = (promo, today = toInputDate()) => {
+  if (promo.actif === false) return "terminee";
   if (promo.start > today) return "programmee";
   if (promo.end < today) return "terminee";
   return "active";

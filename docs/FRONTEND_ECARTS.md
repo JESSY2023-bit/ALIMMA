@@ -6,7 +6,7 @@ route réelle du backend (`docs/openapi.yaml`, branche `backend-update`).
 Règle : le front n'invente aucune route. Il affiche un état neutre, ou il code
 contre le contrat prévu quand celui-ci est écrit.
 
-Mis à jour le 10/12/2026 (backend jusqu'au code OTP de démo, commit d966ae2).
+Mis à jour le 10/12/2026 (backend jusqu'aux promotions globales, commit a513f8a).
 
 ## Résolus
 
@@ -18,6 +18,8 @@ Mis à jour le 10/12/2026 (backend jusqu'au code OTP de démo, commit d966ae2).
 | Favoris (D-051). | D3 : `GET/POST /v1/favoris`, `DELETE /v1/favoris/{annonce_id}` ; cœur des cartes et de la fiche, page « Mes favoris ». |
 | Code SMS impossible à lire en démo (D-013). | d966ae2 : `OTP_CODE_DEMO` (SMS simulés seulement) et `otp_code_demo` / `mode_demo` dans `GET /parametres/publics` ; le front affiche « Mode démo : code … » sous les cases et un bandeau « Démo ». |
 | Tableau de bord, paramètres, journal admin (D-022 à D-025). | D2 : `GET /v1/admin/statistiques`, `GET/PATCH /v1/admin/parametres`, `GET /v1/admin/journal` et `/v1/admin/moderateurs/{id}/journal` ; écrans réécrits sur ces routes, données fictives retirées. |
+| Promotions globales (D-117). | a513f8a : `GET/POST /v1/admin/promotions`, `POST …/{id}/terminer`, `DELETE …/{id}` (409 `PROMO_USED` → proposer « Terminer ») ; écran branché, plus aucune donnée fictive dans le back-office. |
+| Remboursements et reversements à 0 au tableau de bord. | Montants confirmés par la tâche planifiée `suivre_sequestre` : la démo locale doit lancer `worker` et `scheduler`. a513f8a ajoute `rembourse_en_attente_fcfa` et `reverse_en_attente_fcfa`, affichés à côté. |
 | Compte suspendu (D-069). | D1 : 403 `ACCOUNT_SUSPENDED` quand le mot de passe est juste ; message dédié sur la page de connexion. |
 
 ## Non bloquants
@@ -31,6 +33,5 @@ Mis à jour le 10/12/2026 (backend jusqu'au code OTP de démo, commit d966ae2).
 | Preuve d'achat | D-122 | Pas de route. | Non affichée. |
 | Consentement CGU horodaté | D-123 | Pas de route. | Simple lien vers les CGU dans le tunnel. |
 | TVA | — | Hors MVP. | Non affichée. |
-| Liste des promotions globales | D-023 | `POST /v1/admin/promotions` existe, mais aucune route ne les liste. | Écran « Promotions » encore sur données de démonstration (`adminMock`). |
 | Liste des utilisateurs paginée | D-021 | `GET /v1/admin/utilisateurs` renvoie 20 comptes par page. | Le back-office lit la première page seulement (suffisant au MVP). |
 | Courbe des commandes dans le temps | D-020 | Les statistiques sont des totaux par période, sans série jour par jour. | Répartition des commandes par statut à la place de la courbe. |

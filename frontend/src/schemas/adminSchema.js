@@ -30,13 +30,18 @@ export const promotionSchema = z
     pct: z.union([z.string(), z.number()]).refine((v) => { const n = Number(v); return String(v).trim() !== "" && Number.isInteger(n) && n >= 1 && n <= 90; }, "Saisissez un pourcentage entier entre 1 et 90."),
     start: z.string().min(1, "Choisissez une date de début."),
     end: z.string().min(1, "Choisissez une date de fin."),
+    usageMax: z.union([z.string(), z.number()]).optional()
+      .refine((v) => v === undefined || String(v).trim() === "" || (Number.isInteger(Number(v)) && Number(v) >= 1), "Saisissez un nombre entier, au moins 1, ou laissez vide."),
   })
   .superRefine((d, ctx) => {
     if (d.start && d.end && d.end <= d.start) ctx.addIssue({ code: "custom", path: ["end"], message: `La fin doit être après le début (${fmtDate(d.start)}).` });
   });
 
-export const emptyPromotion = () => ({ code: "", pct: "", start: toInputDate(), end: plusDays(30) });
-export const toPromotionPayload = (v) => ({ code: v.code.trim().toUpperCase(), pct: Number(v.pct), start: v.start, end: v.end });
+export const emptyPromotion = () => ({ code: "", pct: "", start: toInputDate(), end: plusDays(30), usageMax: "" });
+export const toPromotionPayload = (v) => ({
+  code: v.code.trim().toUpperCase(), pct: Number(v.pct), start: v.start, end: v.end,
+  usageMax: String(v.usageMax ?? "").trim() ? Number(v.usageMax) : undefined,
+});
 
 /* ---------- Modération d'une annonce : décision ---------- */
 export const moderationDecisionSchema = z

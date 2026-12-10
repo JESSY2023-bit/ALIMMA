@@ -12,10 +12,7 @@ export const estAdmin = (role) => ADMIN_ROLES.includes(role);
  * le badge « Données de démonstration ». Passez le flag à false quand l'endpoint existe
  * (les chemins sont listés dans src/services/admin.js → ENDPOINTS).
  */
-// Écrans encore sur données de démonstration (pas de route de lecture côté API).
-export const MOCK = {
-  promotions: true,
-};
+
 
 /* ---------- Navigation ---------- */
 // `moderation: true` : visible aussi par un modérateur. Les autres entrées sont réservées aux administrateurs.
