@@ -68,11 +68,14 @@ Les erreurs suivent toujours le format `{ "code", "message" }`.
 | --- | --- | --- |
 | `NOT_AUTHENTICATED` | Aucun access token sur une route protégée. | Si un refresh token existe, tenter un refresh ; sinon rediriger vers `/auth/login`. |
 | `TOKEN_NOT_VALID` | Access token invalide ou expiré. | Lancer un refresh unique ; si celui-ci échoue, supprimer les jetons et rediriger vers `/auth/login`. |
-| `AUTHENTICATION_FAILED` | Identifiants invalides, compte suspendu, refresh expiré, invalide ou blacklisté. | Ne pas réessayer le même refresh ; supprimer les jetons et rediriger vers `/auth/login`. Pour le login, afficher le message générique reçu. |
+| `AUTHENTICATION_FAILED` | Identifiants invalides, refresh expiré, invalide ou blacklisté (y compris le refresh d'un compte suspendu). | Ne pas réessayer le même refresh ; supprimer les jetons et rediriger vers `/auth/login`. Pour le login, afficher le message générique reçu. |
+| `ACCOUNT_SUSPENDED` (403) | Login d'un compte suspendu **avec le bon mot de passe**. | Afficher l'écran « compte suspendu » (contacter le support). |
 
 Les codes ci-dessus sont ceux fournis par `config.exceptions.api_exception_handler` ;
-le backend ne distingue pas publiquement un compte suspendu d'identifiants
-incorrects, ni un refresh blacklisté d'un refresh invalide.
+le backend ne distingue pas un refresh blacklisté d'un refresh invalide. Un
+compte suspendu n'est signalé (`ACCOUNT_SUSPENDED`) qu'à la personne qui a
+donné le bon mot de passe : sans lui, la réponse reste le 401 générique, ce
+qui ne révèle rien sur l'existence ou l'état du compte.
 
 ## Erreurs de validation (422)
 

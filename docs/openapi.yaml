@@ -365,6 +365,9 @@ components:
         id: { type: integer }
         acheteur_id: { type: integer }
         annonce_id: { type: integer }
+        annonce_titre: { type: string }
+        annonce_vignette: { type: string, nullable: true, description: Vignette 400 px de la première image de l'annonce. }
+        vendeur_nom: { type: string }
         vendeur_id: { type: integer }
         montant_produit: { type: integer, description: Prix brut de l'annonce en FCFA. }
         montant_reduction: { type: integer, description: Réduction appliquée en FCFA. }
@@ -759,6 +762,13 @@ paths:
                 refresh_token: <refresh_token>
                 utilisateur: { id: 1, nom: Alice Ngono }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: >
+            Compte suspendu (`ACCOUNT_SUSPENDED`). Renvoyé seulement si le mot
+            de passe est juste ; sinon la réponse reste le 401 générique.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erreur' }
         '429': { $ref: '#/components/responses/RateLimited' }
 
   /v1/auth/verify-otp:
@@ -1184,6 +1194,27 @@ paths:
         '200': { description: "Liste des offres, triées par montant décroissant" }
 
   # ------------------------------------------------------ PANIER & COMMANDES
+  /v1/parametres/publics:
+    get:
+      tags: [Panier & Commandes]
+      operationId: parametres_publics_retrieve
+      summary: Paramètres publics (frais, délais)
+      description: Valeurs affichées dans le tunnel d'achat avant toute commande.
+      security: []
+      responses:
+        '200':
+          description: Paramètres
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  frais_livraison_fcfa: { type: integer }
+                  delai_paiement_minutes: { type: integer }
+                  delai_reponse_vendeur_heures: { type: integer }
+                  delai_confirmation_heures: { type: integer }
+                  delai_reponse_litige_heures: { type: integer }
+
   /v1/panier:
     get:
       tags: [Panier & Commandes]
@@ -1649,7 +1680,7 @@ paths:
       tags: [Social]
       summary: Lister mes annonces favorites
       responses:
-        '200': { description: Liste de favoris }
+        '200': { description: "Annonces actives en favori, paginées ({count, next, previous, results}), de la plus récemment ajoutée à la plus ancienne" }
     post:
       tags: [Social]
       summary: Ajouter une annonce aux favoris
@@ -1660,7 +1691,8 @@ paths:
               type: object
               properties: { annonce_id: { type: integer } }
       responses:
-        '204': { description: Ajouté aux favoris }
+        '204': { description: Ajouté aux favoris (idempotent) }
+        '422': { description: Annonce introuvable ou plus en vente }
 
   /v1/favoris/{annonce_id}:
     delete:
@@ -2272,10 +2304,26 @@ paths:
               schema:
                 type: object
                 properties:
+                  periode:
+                    type: object
+                    properties:
+                      du: { type: string, format: date, nullable: true }
+                      au: { type: string, format: date, nullable: true }
                   nb_utilisateurs: { type: integer }
+                  nb_vendeurs: { type: integer }
                   nb_annonces_actives: { type: integer }
+                  nb_annonces_en_attente: { type: integer }
+                  litiges_ouverts: { type: integer }
+                  signalements_ouverts: { type: integer }
                   nb_commandes: { type: integer }
-                  chiffre_affaires_total: { type: number }
+                  commandes_par_statut: { type: object, additionalProperties: { type: integer } }
+                  volume_paye_fcfa: { type: integer }
+                  chiffre_affaires_total: { type: number, description: Égal à volume_paye_fcfa (nom historique). }
+                  commissions_fcfa: { type: integer }
+                  reverse_vendeurs_fcfa: { type: integer }
+                  rembourse_fcfa: { type: integer }
+                  nb_litiges: { type: integer }
+                  taux_litiges: { type: number, description: Litiges / commandes remises (0 à 1). }
 
   /v1/admin/parametres:
     get:
@@ -2300,4 +2348,39 @@ paths:
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer } }
       responses:
-        '200': { description: Historique des actions de modération }
+        '200': { description: Historique des actions de modération (paginé, même format que /v1/admin/journal) }
+        '404': { description: Compte inconnu ou qui n'est pas modérateur }
+
+  /v1/admin/journal:
+    get:
+      tags: [Administration]
+      summary: Journal de modération et d'administration
+      parameters:
+        - { name: action, in: query, schema: { type: string } }
+        - { name: du, in: query, schema: { type: string, format: date } }
+        - { name: au, in: query, schema: { type: string, format: date } }
+        - { name: page, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: Entrées, de la plus récente à la plus ancienne
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count: { type: integer }
+                  next: { type: string, nullable: true }
+                  previous: { type: string, nullable: true }
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer }
+                        moderateur_id: { type: integer }
+                        moderateur_nom: { type: string }
+                        action: { type: string }
+                        cible_type: { type: string }
+                        cible_id: { type: integer }
+                        details: { type: string }
+                        created_at: { type: string, format: date-time }

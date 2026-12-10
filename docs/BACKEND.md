@@ -65,6 +65,20 @@ Services démarrés : `postgres` (PostGIS, port hôte 5433), `redis`, `backend`
 Créer le premier administrateur : voir `DEPLOIEMENT.md`, section « Créer le
 premier administrateur ».
 
+**Données de démonstration** (présentation, tests manuels du front) :
+
+```bash
+docker compose --env-file infra/.env -f infra/docker-compose.yml exec backend python manage.py peupler_demo
+```
+
+La commande crée un administrateur, un modérateur, 3 vendeurs, 3 acheteurs,
+une quinzaine d'annonces avec photos et des commandes à chaque étape (en
+attente, acceptée, livrée, terminées avec avis, annulée, en litige), en passant
+par les vrais services. Elle affiche les téléphones et le mot de passe commun
+(aléatoire, ou `--mot-de-passe` pour le choisir). Elle refuse de tourner si la
+passerelle simulée n'est pas active (donc jamais en production) et ne fait rien
+si la démo existe déjà. Pour repartir de zéro : `docker compose ... down -v`.
+
 ### Lancer les tests comme la CI
 
 ```bash
@@ -102,6 +116,7 @@ backend/
 │   ├── moderation/          # Modération des annonces, signalements
 │   ├── administration/      # Gestion des utilisateurs, catégories, outils
 │   └── notifications/       # SMS / e-mails asynchrones (RQ)
+├── tests_integration/       # Parcours complets par l'API (pytest -m integration)
 ├── requirements/            # base.txt, dev.txt, prod.txt
 └── conftest.py              # Fixtures pytest communes (vidage du cache)
 docs/
@@ -155,6 +170,9 @@ Dans chaque app, on retrouve la même répartition :
   annonce active la renvoie en modération. Modifier le stock ne la renvoie pas.
 - Le catalogue public ne montre que les annonces `active`. La recherche utilise
   pg_trgm, la carte utilise PostGIS (`annonces/carte`, rayon ≤ 100 km).
+- **Favoris** (`favoris.py`) : `GET/POST favoris`, `DELETE favoris/{annonce_id}`.
+  Ajout et retrait idempotents (204) ; seule une annonce `active` peut être
+  ajoutée ; une annonce qui n'est plus en vente disparaît de la liste.
 
 ### commandes — achat direct
 
@@ -228,8 +246,15 @@ Dans chaque app, on retrouve la même répartition :
 
 - Gestion des utilisateurs (`admin/utilisateurs`, changement de rôle,
   suspension) et des catégories (`admin/categories`).
+- **Pilotage** (`pilotage.py`) : `admin/statistiques?du=&au=` (indicateurs
+  agrégés en SQL, cache 60 s : commandes par statut, volume payé, commissions,
+  reversements, remboursements, taux de litiges, files ouvertes) ;
+  `admin/parametres` (lecture, `PATCH` limité à une liste blanche de clés
+  typées, tout ou rien, chaque changement tracé `parametre_modifie`) ;
+  `admin/journal` et `admin/moderateurs/{id}/journal` (paginés, filtres
+  `action`, `du`, `au`).
 - Commandes : `creer_administrateur`, `compare_openapi` (écarts entre le code
-  et `docs/openapi.yaml`).
+  et `docs/openapi.yaml`), `peupler_demo` (données de démonstration).
 
 ### notifications — SMS et e-mails
 
@@ -441,6 +466,16 @@ Ce qui est en place, et ce qu'il ne faut pas casser :
 - La CI GitHub (`.github/workflows/ci-backend.yml`) lance : vérification des
   migrations, `flake8`, `pytest --cov`. Le déploiement Render ne part que si
   la CI est verte sur `main`.
+- **Parcours complets** (`backend/tests_integration/`, marqueur `integration`) :
+  inscription avec code SMS, publication et validation, achat, paiement
+  simulé par webhook signé, acceptation, remise avec code, confirmation,
+  reversement ; variantes annulation, refus, 24 h sans réponse, litige gagné
+  par l'acheteur, litige partiel. Tout passe par l'API. Chaque scénario
+  finit par `verifier_sequestre`. Ils tournent avec le reste en CI ; seuls :
+  `pytest -m integration`.
+- Dans ces tests, `worker()` fait le travail du worker RQ (SMS reçus dans
+  une boîte de test, opérations d'argent, tâche planifiée `suivre_sequestre`)
+  et le passage du temps est simulé en reculant les dates en base.
 
 ## 9. Contribuer : règles pour toute personne qui touche au backend
 
@@ -508,6 +543,11 @@ Ce qui est en place, et ce qu'il ne faut pas casser :
 
 | Date | Tâche | Résumé |
 |---|---|---|
+| 10/12/2026 | D4 (appui démo) | Commande `peupler_demo` : comptes, annonces avec photos, commandes à chaque étape, avis, litige et signalement, créés par les vrais services ; refusée hors passerelle simulée. |
+| 10/12/2026 | D3 (appui démo) | Favoris : `GET/POST favoris`, `DELETE favoris/{annonce_id}` (table `favoris`, unique par compte et annonce). |
+| 10/12/2026 | D2 (appui démo) | Pilotage admin : statistiques par période, paramètres du site modifiables et tracés, journal de modération global et par modérateur. |
+| 10/12/2026 | D1 (appui démo) | Commandes avec `annonce_titre`, `annonce_vignette` et `vendeur_nom`, `GET parametres/publics` (frais et délais), connexion d'un compte suspendu : 403 `ACCOUNT_SUSPENDED` si le mot de passe est juste (401 générique sinon). |
+| 10/12/2026 | B10 — US-060 | `tests_integration/test_parcours_achat.py` : parcours d'achat complet par l'API et 5 variantes (annulation, refus, 24 h, litige acheteur, litige partiel), invariant du séquestre vérifié à chaque fin. |
 | 10/12/2026 | Complément A4 | Remise avec code à 4 chiffres (`POST commandes/{id}/remettre`) : prévue par A4 mais absente, elle manquait au parcours (aucune route ne menait à `livree`). |
 | 10/12/2026 | B8 — US-109 | Images réduites à 1600 px (profils 800 px), vignettes 400 px exposées dans `vignettes` des annonces, WebP qualité 80, orientation corrigée, toutes les métadonnées retirées (dont le GPS), limite de 40 mégapixels. |
 | 10/12/2026 | B5 — US-040, US-053 | App `avis` (note après commande terminée, moyenne recalculée sous verrou, liste publique paginée) ; signalements d'annonces, de comptes et d'avis avec quota, file de modération et décisions masquer / suspendre / classer tracées. |
