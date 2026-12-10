@@ -40,3 +40,6 @@ Acompte, vérification vendeur (KYC), preuve d'achat, consentement CGU horodaté
 | Preuve d'achat | D-122 | Pas de route. | Non affichée. |
 | Consentement CGU horodaté | D-123 | Pas de route. | Simple lien vers les CGU dans le tunnel. |
 | TVA | — | Hors MVP. | Non affichée. |
+| Suivre un vendeur | D-031 | `POST/DELETE /v1/follows/{vendeur_id}` existent, mais aucune route ne dit si l'on suit déjà ce vendeur. | Bouton « Suivre » retiré de la carte vendeur (il ne faisait rien). À rebrancher quand l'API exposera l'état (ex. `est_suivi` dans le profil public). |
+| Contact du support | D-116 | Pas de route d'assistance ni de numéro officiel. | Centre d'aide sans formulaire : il renvoie vers « Mes commandes » (suivi et litige). |
+| Liens des CGU et mentions légales | D-100 | `cgu_url` et `mentions_legales_url` existent dans les paramètres admin mais sont vides et non publics. | Textes en projet dans `config/legal.js`, pages `/legal/:page`, bandeau « en cours de validation juridique ». Informations de société marquées « à compléter ». |

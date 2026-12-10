@@ -1,0 +1,88 @@
+/* Centre d'aide (D-116) et pages légales (D-100). Responsive de 320 px à l'ordinateur. */
+
+/* ---------- Aide ---------- */
+.aide__hero { padding: 48px 0 88px; background: var(--marque-primaire); color: var(--neutre-0); text-align: center; }
+.aide__eyebrow { margin: 0 0 12px; color: var(--or-400); font: 700 13px/18px var(--font-corps); letter-spacing: .08em; }
+.aide__titre { margin: 0 auto 24px; max-width: 760px; font: 800 clamp(28px, 6vw, 48px)/1.1 var(--font-titre); }
+.aide__recherche { display: flex; align-items: center; gap: 12px; max-width: 640px; min-height: 56px; margin: 0 auto; padding: 0 16px; border-radius: var(--rayon-md); background: var(--neutre-0); color: var(--texte-tertiaire); }
+.aide__recherche input { flex: 1; min-width: 0; min-height: 52px; border: 0; outline: none; background: transparent; color: var(--texte-principal); font: 400 17px/24px var(--font-corps); }
+.aide__corps { display: grid; gap: 48px; padding-bottom: 64px; }
+.aide__rubriques { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: -48px; }
+.aide__rubrique { display: grid; justify-items: start; gap: 6px; padding: 20px; border: 1px solid var(--neutre-200); border-radius: var(--rayon-lg); background: var(--neutre-0); box-shadow: var(--ombre-1); color: var(--texte-principal); text-align: left; cursor: pointer; }
+.aide__rubrique[aria-pressed='true'] { border-color: var(--marque-primaire); box-shadow: 0 0 0 2px var(--marque-primaire); }
+.aide__rubrique strong { font: 700 18px/24px var(--font-titre); }
+.aide__rubrique small { color: var(--texte-tertiaire); font-size: 13px; }
+.aide__rubrique-icone { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 8px; border-radius: var(--rayon-md); background: var(--violet-50); color: var(--marque-primaire); }
+.aide__entete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.aide__entete h2 { margin: 0; }
+.aide__bascule { display: inline-flex; padding: 4px; border: 1px solid var(--neutre-200); border-radius: 999px; background: var(--neutre-0); }
+.aide__bascule button { min-height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: transparent; color: var(--texte-principal); font: 600 15px/1 var(--font-corps); cursor: pointer; }
+.aide__bascule button[aria-pressed='true'] { background: var(--marque-primaire); color: var(--neutre-0); }
+.aide__etapes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.aide__etape { padding: 20px; border: 1px solid var(--neutre-200); border-radius: var(--rayon-lg); background: var(--neutre-0); }
+.aide__etape-tete { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; color: var(--marque-primaire); }
+.aide__etape-tete > .ui-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--rayon-md); background: var(--violet-50); }
+.aide__etape-tete b { color: var(--neutre-300); font: 800 32px/1 var(--font-titre); }
+.aide__etape h3 { margin: 0 0 6px; font: 700 18px/24px var(--font-titre); }
+.aide__etape p { margin: 0; color: var(--texte-secondaire); }
+.aide__promesse { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 32px; padding: 32px; border-radius: var(--rayon-xl); background: #1a1530; color: var(--neutre-0); }
+.aide__promesse h2 { margin: 12px 0; font: 800 clamp(24px, 4vw, 34px)/1.15 var(--font-titre); }
+.aide__promesse p { margin: 0; color: var(--violet-200); }
+.aide__pastille { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--or-400); color: #18181b; font: 700 13px/18px var(--font-corps); }
+.aide__promesse ul { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.aide__promesse li { display: flex; gap: 14px; }
+.aide__promesse li > span { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--rayon-md); background: rgba(255, 255, 255, .08); color: var(--or-400); }
+.aide__promesse li p { font-size: 14px; }
+.aide__questions { display: grid; gap: 10px; }
+.aide__question { border: 1px solid var(--neutre-200); border-radius: var(--rayon-lg); background: var(--neutre-0); }
+.aide__question h3 { margin: 0; }
+.aide__question button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 12px 20px; border: 0; background: transparent; color: var(--texte-principal); font: 600 16px/22px var(--font-corps); text-align: left; cursor: pointer; }
+.aide__question button .ui-icon { flex: none; color: var(--marque-primaire); }
+.aide__question p { margin: 0; padding: 0 20px 18px; color: var(--texte-secondaire); }
+.aide__vide { color: var(--texte-secondaire); }
+.aide__suite { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 24px; padding: 20px; border-radius: var(--rayon-lg); background: var(--violet-50); }
+.aide__suite > .ui-icon { color: var(--marque-primaire); }
+.aide__suite > div { flex: 1 1 260px; }
+.aide__suite p { margin: 4px 0 0; color: var(--texte-secondaire); }
+@media (max-width: 1023px) {
+  .aide__rubriques, .aide__etapes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .aide__promesse { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .aide__hero { padding: 32px 0 72px; }
+  .aide__rubriques { gap: 10px; }
+  .aide__rubrique { padding: 14px; }
+  .aide__rubrique strong { font-size: 16px; }
+  .aide__etapes { grid-template-columns: minmax(0, 1fr); }
+  .aide__promesse { padding: 20px; }
+  .aide__question button { padding: 12px 16px; }
+  .aide__suite .ui-btn { width: 100%; }
+}
+
+/* ---------- Pages légales ---------- */
+.legal { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 32px; align-items: start; padding-block: 24px 64px; }
+.legal__nav { position: sticky; top: 96px; display: grid; gap: 20px; }
+.legal__pages { display: grid; gap: 4px; margin: 0; padding: 8px; list-style: none; border: 1px solid var(--neutre-200); border-radius: var(--rayon-lg); background: var(--neutre-0); }
+.legal__pages a { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: var(--rayon-md); color: var(--texte-principal); text-decoration: none; font-weight: 500; }
+.legal__pages a[aria-current='page'] { background: var(--violet-50); color: var(--marque-primaire); font-weight: 700; }
+.legal__sommaire h2 { margin: 0 0 8px; font: 700 15px/20px var(--font-corps); }
+.legal__sommaire ol { margin: 0; padding: 0; list-style: none; border-left: 2px solid var(--neutre-200); }
+.legal__sommaire a { display: flex; align-items: center; min-height: 36px; padding-left: 14px; color: var(--texte-secondaire); text-decoration: none; font-size: 15px; }
+.legal__doc { padding: 40px 56px; border: 1px solid var(--neutre-200); border-radius: var(--rayon-xl); background: var(--neutre-0); }
+.legal__doc h1 { margin: 8px 0; font: 800 clamp(26px, 4vw, 40px)/1.15 var(--font-titre); }
+.legal__version { margin: 0 0 20px; color: var(--texte-tertiaire); font-size: 15px; }
+.legal__projet { display: flex; gap: 10px; margin-bottom: 20px; padding: 12px 16px; border-radius: var(--rayon-md); background: #fff7e6; color: #7a4f00; font-size: 14px; }
+.legal__essentiel { margin-bottom: 24px; padding: 18px 22px; border-radius: var(--rayon-lg); background: var(--violet-50); }
+.legal__essentiel h2 { margin: 0 0 8px; font: 700 17px/24px var(--font-corps); }
+.legal__essentiel ul { margin: 0; padding-left: 20px; }
+.legal__doc section { scroll-margin-top: 110px; }
+.legal__doc section h2 { margin: 28px 0 8px; font: 700 20px/28px var(--font-titre); }
+.legal__doc section p { margin: 0; color: var(--texte-secondaire); line-height: 1.65; }
+@media (max-width: 900px) {
+  .legal { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .legal__nav, .legal__nav > nav, .legal__doc { position: static; min-width: 0; }
+  .legal__sommaire { display: none; }
+  .legal__pages { display: flex; overflow-x: auto; }
+  .legal__pages a { white-space: nowrap; }
+  .legal__doc { padding: 24px 20px; }
+}

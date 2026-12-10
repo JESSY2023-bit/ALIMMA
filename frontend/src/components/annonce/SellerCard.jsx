@@ -1,5 +1,6 @@
+// Carte vendeur de la fiche annonce. Pas de bouton « Suivre » : l'API ne dit pas si on suit
+// déjà un vendeur (écart noté dans FRONTEND_ECARTS.md).
 import { Icon } from '../ui/Icon';
-import { Button } from '../ui/button';
 
 export default function SellerCard({ vendeur, vendeurNom }) {
   if (!vendeur) return null;
@@ -19,7 +20,6 @@ export default function SellerCard({ vendeur, vendeurNom }) {
           </div>
         </div>
       </div>
-      <Button variant="secondary" fullWidth>Suivre</Button>
     </div>
   );
 }

@@ -10,7 +10,6 @@ import { useCategories } from "../../hooks/useCategories";
 import ConfirmModal from "../ui/confirmModal";
 import { HIGHLIGHTS, categoryPath } from "../../config/navigation";
 
-const unreadMessages = 0;
 
 const getInitials = (name = "") =>
   name.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
@@ -142,15 +141,6 @@ export default function Navbar() {
             </Link>
           )}
 
-          {/* Messages (connecté) */}
-          {isAuthenticated && (
-            <Link to="/messages" className="h-action only-desktop" aria-label={`Messages${unreadMessages ? `, ${unreadMessages} non lus` : ""}`}>
-              <span className="h-icon">
-                <Icon name="chat_bubble" size={28} />
-                {unreadMessages > 0 && <span className="h-badge h-badge--alert">{unreadMessages}</span>}
-              </span>
-            </Link>
-          )}
 
           {/* Favoris */}
           <Link to="/favoris" className="h-action only-desktop">
@@ -206,7 +196,6 @@ export default function Navbar() {
                       <Link to={l.to} onClick={closeDrawer}><Icon name={l.icon} /> {l.label}</Link>
                     </li>
                   ))}
-                  <li><Link to="/messages" onClick={closeDrawer}><Icon name="chat_bubble" /> Messages</Link></li>
                 </ul>
               )}
 

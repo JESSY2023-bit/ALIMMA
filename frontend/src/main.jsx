@@ -8,6 +8,7 @@ import App from "./App.jsx";
 import "./index.css";
 import "./styles/tunnel-search.css";
 import "./styles/achat.css";
+import "./styles/aide.css";
 
 const queryClient = new QueryClient({
   defaultOptions: {

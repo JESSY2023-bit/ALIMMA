@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
 import MainLayout from "./components/layout/MainLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import PublicOnlyRoute from "./components/PublicOnlyRoute";
@@ -28,6 +28,8 @@ import Checkout from "./pages/Checkout";
 import PaiementCommande from "./pages/PaiementCommande";
 
 import NotFound from "./pages/NotFound";
+import Aide from "./pages/Aide";
+import Legal from "./pages/Legal";
 
 // Back-office : chargé à la demande (le site public ne télécharge pas le code ni le CSS de l'admin)
 const AdminRoute = lazy(() => import("./components/admin/AdminRoute"));
@@ -94,6 +96,12 @@ export default function App() {
                <Route path="/categories" element={<SearchResults />} />
                <Route path="/categorie/:slug" element={<SearchResults />} /> 
                <Route path="/recherche-carte" element={<SearchMap />} />
+              {/* Aide (D-116) et pages légales (D-100) ; anciennes adresses redirigées. */}
+              <Route path="/aide" element={<Aide />} />
+              <Route path="/legal/:page" element={<Legal />} />
+              <Route path="/cgu" element={<Navigate to="/legal/cgu" replace />} />
+              <Route path="/confidentialite" element={<Navigate to="/legal/confidentialite" replace />} />
+              <Route path="/mentions-legales" element={<Navigate to="/legal/mentions-legales" replace />} />
               {/* --- ROUTES PROTÉGÉES (Connexion requise) --- */}
               <Route element={<ProtectedRoute />}>
               <Route path="/profile" element={<Profile />} />

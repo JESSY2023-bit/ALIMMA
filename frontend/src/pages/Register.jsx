@@ -150,8 +150,8 @@ export default function Register() {
           error={errors.cgu?.message}
           label={
             <>
-              J’accepte les <Link to="/cgu" target="_blank" className="ui-link">CGU</Link> et la{" "}
-              <Link to="/confidentialite" target="_blank" className="ui-link">politique de confidentialité</Link>
+              J’accepte les <Link to="/legal/cgu" target="_blank" className="ui-link">CGU</Link> et la{" "}
+              <Link to="/legal/confidentialite" target="_blank" className="ui-link">politique de confidentialité</Link>
             </>
           }
           {...register("cgu")}

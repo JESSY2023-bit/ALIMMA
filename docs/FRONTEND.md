@@ -4,7 +4,7 @@
 > React d'ALIMMA. **Il est mis à jour à chaque modification du frontend** :
 > une PR qui change un comportement décrit ici doit aussi modifier ce fichier.
 >
-> Dernière mise à jour : 10/12/2026 — correctifs de front1 (lot 1).
+> Dernière mise à jour : 10/12/2026 — accueil D-030, centre d'aide et pages légales.
 
 ## Sommaire
 
@@ -101,7 +101,7 @@ frontend/
     ├── layouts/            # Cadres de page (site, authentification, tunnel, admin)
     ├── components/         # ui/ (design system), layout/, annonce/, admin/…
     ├── utils/              # Formatage (FCFA, dates, téléphone), erreurs d'API
-    ├── styles/             # CSS spécifiques (tunnel, back-office)
+    ├── styles/             # CSS spécifiques (tunnel, back-office, aide et pages légales)
     └── test/               # Préparation des tests et tests transverses
 ```
 
@@ -219,6 +219,7 @@ la durée courte de l'access token (30 min).
 
 | Date | Tâche | Résumé |
 |---|---|---|
+| 10/12/2026 | Accueil (D-030), aide (D-116), pages légales (D-100), liens morts | Accueil réécrit sur la maquette MVP : plus de ventes flash à faux compte à rebours, d'enchères, de parrainage, de boutiques Pro fictives ni de « vendeur vérifié » ; carte « À la une » (1re catégorie de l'API), carte « Votre code, votre garantie », réassurance (paiement protégé, à la livraison, code de remise, litige), bandeaux « Vendez en 2 minutes » et « Ouvrez un litige sous N h » ; filtres rapides envoyés à l'API (`categorie_id`, `etat=neuf`) — le filtre catégorie donnait toujours une liste vide. Centre d'aide `/aide` (`pages/Aide.jsx`) : rubriques, « Comment ça marche » (J'achète / Je vends), 5 réflexes, FAQ avec recherche sans accents, délais lus dans `GET /parametres/publics`. Pages légales `/legal/cgu`, `cgv`, `confidentialite`, `mentions-legales` (`pages/Legal.jsx`, textes en projet dans `config/legal.js`) ; `/cgu`, `/confidentialite`, `/mentions-legales` redirigées. En-tête, pied de page et menu du compte : liens vers des pages inexistantes retirés (messages, alertes, parrainage, avis reçus) ; bouton « Suivre » du vendeur retiré (état non exposé par l'API). Styles `styles/aide.css`. Test `pages/Aide.test.jsx`. |
 | 10/12/2026 | Contact vendeur, catégories publiques, courbe des commandes | Fiche annonce : « Contacter le vendeur » (`ContactVendeur.jsx`) demande `GET /annonces/{id}/contact` au clic seulement, puis affiche le numéro, « Appeler » (`tel:`) et « WhatsApp » (message prérempli) ; visiteur → connexion puis retour ; refus 403/404/429 expliqués ; masqué pour le vendeur. Site public : catégories lues sur `GET /v1/categories`. Tableau de bord : histogramme des commandes par jour (`serie_commandes`, jusqu'à 92 barres, lisible à 320 px). `formatTelephone()` dans `utils/phone.js`. Tests : `ContactVendeur.test.jsx`, `phone.test.js`. |
 | 10/12/2026 | Comptes admin complets et annonce indisponible | Back-office « Utilisateurs » : toutes les pages de l'API sont lues (avant : 20 premiers comptes seulement), test `services/admin.test.js`. Fiche annonce et tunnel d'achat : écran commun `AnnonceIndisponible` — « Cette annonce n'est plus disponible » (404 : réservée, vendue ou retirée ; le tunnel renvoyait à l'accueil sans rien dire) ou « Impossible de charger l'annonce » avec « Réessayer » (réseau). Dates du formulaire de promotion et du journal l'une sous l'autre sous 440 px (l'année était coupée). |
 | 10/12/2026 | Revue responsive (téléphone, tablette, ordinateur) | Tous les écrans mesurés à 8 largeurs (320 → 1440 px) avec les 4 rôles : débordement, texte coupé, champs trop étroits, cibles tactiles. Corrigé : page « Publier / Modifier une annonce » (colonnes fixes, champ prix de 28 px sur téléphone) ; bannière d'accueil (champ de recherche écrasé, et la recherche ne faisait rien : elle mène maintenant à `/recherche`) ; en-tête (icône « Mes commandes » seule sur une ligne sous 1024 px) ; cartes d'annonce (prix coupé, lieu sous le bouton d'achat) ; tri des résultats illisible à 320 px ; bouton « Payer … » coupé ; dates du journal trop étroites ; liens « retour » et fil d'Ariane trop petits au doigt ; badges sous 12 px. |
