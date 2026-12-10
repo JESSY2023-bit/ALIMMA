@@ -68,6 +68,13 @@ def test_statistiques_periode_et_format(client, admin, acteurs):  # noqa: F811
     ).json()
     assert vide["nb_commandes"] == 0
     assert vide["periode"] == {"du": "2020-01-01", "au": "2020-01-31"}
+    # Courbe : un point par jour de la période, jours vides compris.
+    assert len(vide["serie_commandes"]) == 31
+    assert vide["serie_commandes"][0] == {"jour": "2020-01-01", "commandes": 0}
+
+    tout = client.get(reverse("admin-statistiques"), **headers(admin)).json()
+    assert len(tout["serie_commandes"]) == 30
+    assert tout["serie_commandes"][-1]["commandes"] == 1
 
     mauvais = client.get(reverse("admin-statistiques"), {"du": "01/01/2020"}, **headers(admin))
     assert mauvais.status_code == 422

@@ -1680,6 +1680,44 @@ paths:
       responses:
         '204': { description: Abonnement supprimé }
 
+  /v1/categories:
+    get:
+      tags: [Annonces]
+      operationId: categories_list
+      summary: Lister les catégories (public)
+      description: Catégories racines avec leurs sous-catégories (`enfants`), triées par ordre d'affichage.
+      security: []
+      responses:
+        '200': { description: Arborescence des catégories }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /v1/annonces/{id}/contact:
+    get:
+      tags: [Annonces]
+      operationId: annonces_contact_retrieve
+      summary: Contacter le vendeur (téléphone, WhatsApp)
+      description: >
+        Réservé aux comptes connectés au téléphone vérifié, pour une annonce
+        active. Limité à 30 demandes par jour et par compte (THROTTLE_CONTACT_RATE)
+        pour empêcher la collecte des numéros.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Coordonnées du vendeur
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  vendeur_nom: { type: string }
+                  telephone: { type: string }
+                  whatsapp_url: { type: string, description: "Lien wa.me avec un premier message prérempli." }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Téléphone non vérifié }
+        '404': { description: Annonce introuvable ou plus en vente }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
   /v1/favoris:
     get:
       tags: [Social]
@@ -2383,6 +2421,14 @@ paths:
                   rembourse_en_attente_fcfa: { type: integer, description: Remboursements envoyés ou à envoyer, pas encore confirmés. }
                   nb_litiges: { type: integer }
                   taux_litiges: { type: number, description: Litiges / commandes remises (0 à 1). }
+                  serie_commandes:
+                    type: array
+                    description: "Commandes créées par jour, jours vides compris : la période demandée, ou les 30 derniers jours ; 92 jours au plus (les plus récents)."
+                    items:
+                      type: object
+                      properties:
+                        jour: { type: string, format: date }
+                        commandes: { type: integer }
 
   /v1/admin/parametres:
     get:

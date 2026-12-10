@@ -249,6 +249,9 @@ REST_FRAMEWORK = {
         "paiement": os.environ.get("THROTTLE_PAIEMENT_RATE", "10/hour"),
         # Signalements : assez pour un usage honnête, pas pour inonder la file.
         "signalement": os.environ.get("THROTTLE_SIGNALEMENT_RATE", "10/day"),
+        # Contact du vendeur : un acheteur sérieux contacte quelques vendeurs par
+        # jour ; au-delà, c'est une collecte de numéros.
+        "contact": os.environ.get("THROTTLE_CONTACT_RATE", "30/day"),
     },
     # DRF interprète X-Forwarded-For selon cette même topologie de proxy.
     "NUM_PROXIES": int(os.environ.get("NUM_PROXIES", "0")),

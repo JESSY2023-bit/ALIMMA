@@ -9,11 +9,12 @@
 Les indicateurs sont calculés en SQL agrégé (COUNT / SUM), jamais en
 parcourant les lignes en Python.
 """
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 
 from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Count, Q, Sum
+from django.db.models.functions import TruncDate
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, OpenApiTypes, extend_schema
 from rest_framework import serializers
@@ -137,7 +138,40 @@ def calculer_statistiques(debut, fin):
         "rembourse_en_attente_fcfa": en_attente["rembourse"] or 0,
         "nb_litiges": litiges,
         "taux_litiges": round(litiges / remises, 4) if remises else 0,
+        "serie_commandes": serie_commandes(debut, fin),
     }
+
+
+JOURS_SERIE_MAX = 92
+
+
+def serie_commandes(debut, fin):
+    """Commandes créées par jour (Africa/Douala), jours vides compris, pour la courbe.
+
+    Sans période : les 30 derniers jours. La série est bornée à 92 jours
+    (les plus récents de la période) pour garder une réponse légère.
+    """
+    dernier = (fin or timezone.now()).astimezone(timezone.get_current_timezone()).date()
+    premier = (
+        debut.astimezone(timezone.get_current_timezone()).date()
+        if debut else dernier - timedelta(days=29)
+    )
+    premier = max(premier, dernier - timedelta(days=JOURS_SERIE_MAX - 1))
+    borne_debut = timezone.make_aware(datetime.combine(premier, time.min))
+    borne_fin = timezone.make_aware(datetime.combine(dernier, time.max))
+    par_jour = dict(
+        Commande.objects.filter(created_at__gte=borne_debut, created_at__lte=borne_fin)
+        .annotate(jour=TruncDate("created_at", tzinfo=timezone.get_current_timezone()))
+        .values("jour")
+        .annotate(n=Count("id"))
+        .values_list("jour", "n")
+    )
+    nb_jours = (dernier - premier).days + 1
+    return [
+        {"jour": (premier + timedelta(days=i)).isoformat(),
+         "commandes": par_jour.get(premier + timedelta(days=i), 0)}
+        for i in range(nb_jours)
+    ]
 
 
 class StatistiquesView(APIView):

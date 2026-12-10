@@ -170,6 +170,11 @@ Dans chaque app, on retrouve la même répartition :
   annonce active la renvoie en modération. Modifier le stock ne la renvoie pas.
 - Le catalogue public ne montre que les annonces `active`. La recherche utilise
   pg_trgm, la carte utilise PostGIS (`annonces/carte`, rayon ≤ 100 km).
+- **Catégories publiques et contact** (`contact.py`) : `GET categories`
+  (public) ; `GET annonces/{id}/contact` renvoie le téléphone du vendeur et un
+  lien WhatsApp prérempli, seulement pour un compte au téléphone vérifié et une
+  annonce active, limité à 30 demandes par jour (quota `contact`) pour empêcher
+  la collecte des numéros. Le numéro n'apparaît jamais dans les annonces.
 - **Favoris** (`favoris.py`) : `GET/POST favoris`, `DELETE favoris/{annonce_id}`.
   Ajout et retrait idempotents (204) ; seule une annonce `active` peut être
   ajoutée ; une annonce qui n'est plus en vente disparaît de la liste.
@@ -252,7 +257,8 @@ Dans chaque app, on retrouve la même répartition :
   `admin/parametres` (lecture, `PATCH` limité à une liste blanche de clés
   typées, tout ou rien, chaque changement tracé `parametre_modifie`) ;
   `admin/journal` et `admin/moderateurs/{id}/journal` (paginés, filtres
-  `action`, `du`, `au`). Les montants reversés et remboursés ne comptent que
+  `action`, `du`, `au`). `serie_commandes` donne les commandes par jour
+  pour la courbe du tableau de bord. Les montants reversés et remboursés ne comptent que
   les opérations confirmées ; `*_en_attente_fcfa` montre celles qui attendent
   le worker et la tâche de suivi (sans eux, elles restent en attente).
 - **Codes promo globaux** (`promotions.py`) : `GET/POST admin/promotions`,
@@ -548,6 +554,7 @@ Ce qui est en place, et ce qu'il ne faut pas casser :
 
 | Date | Tâche | Résumé |
 |---|---|---|
+| 10/12/2026 | Écarts front | `GET categories` public, `GET annonces/{id}/contact` (téléphone et WhatsApp, compte vérifié, 30 par jour), `serie_commandes` dans les statistiques (courbe D-020). |
 | 10/12/2026 | Promotions et montants en attente | Gestion des codes promo globaux par l'administrateur (liste, création, fin, suppression d'un code jamais utilisé) ; statistiques : reversements et remboursements en attente de confirmation. |
 | 10/12/2026 | Code OTP de démo et démo hébergée | `OTP_CODE_DEMO` : code fixe quand les SMS sont simulés, exposé dans `parametres/publics` avec `mode_demo`. Nouveau `config.settings.demo` : sécurité de la production (socle `deploye.py`) avec paiements et SMS simulés ; démarrage refusé avec un fournisseur réel. La production refuse toujours la simulation et le code fixe. |
 | 10/12/2026 | D4 (appui démo) | Commande `peupler_demo` : comptes, annonces avec photos, commandes à chaque étape, avis, litige et signalement, créés par les vrais services ; refusée hors passerelle simulée. |
