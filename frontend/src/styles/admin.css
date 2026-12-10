@@ -359,3 +359,19 @@
 .adm-dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--espace-2) var(--espace-4); margin: 0; font-size: 14px; }
 .adm-dl dt { color: var(--texte-tertiaire); }
 .adm-dl dd { margin: 0; font-weight: 600; color: var(--texte-principal); }
+
+/* Tableau de bord (D2) : commandes par statut et argent de la période. */
+.adm-statuts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.adm-statuts li { display: grid; grid-template-columns: minmax(150px, auto) 1fr auto; align-items: center; gap: 12px; }
+.adm-statuts__barre { height: 8px; border-radius: 999px; background: var(--neutre-100); overflow: hidden; }
+.adm-statuts__barre span { display: block; height: 100%; border-radius: inherit; background: var(--violet-500); }
+.adm-argent { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.adm-argent div { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.adm-argent dt { color: var(--texte-secondaire); }
+.adm-argent dd { margin: 0; font-weight: 600; }
+@media (max-width: 520px) { .adm-statuts li { grid-template-columns: 1fr auto; } .adm-statuts__barre { display: none; } }
+
+/* Paramètres du site (D2). */
+.adm-settings { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.adm-setting { display: flex; flex-direction: column; gap: 12px; }
+.adm-actions-end { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }

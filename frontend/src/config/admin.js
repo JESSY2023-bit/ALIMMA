@@ -12,11 +12,9 @@ export const estAdmin = (role) => ADMIN_ROLES.includes(role);
  * le badge « Données de démonstration ». Passez le flag à false quand l'endpoint existe
  * (les chemins sont listés dans src/services/admin.js → ENDPOINTS).
  */
+// Écrans encore sur données de démonstration (pas de route de lecture côté API).
 export const MOCK = {
-  dashboard: true,
   promotions: true,
-  moderationLog: true,
-  settings: true,
 };
 
 /* ---------- Navigation ---------- */
@@ -29,7 +27,7 @@ export const ADMIN_NAV = [
   { to: "/admin/litiges", label: "Litiges", icon: "gavel", moderation: true },
   { to: "/admin/signalements", label: "Signalements", icon: "flag", moderation: true },
   { to: "/admin/promotions", label: "Promotions", icon: "sell" },
-  { to: "/admin/journal", label: "Journal des modérateurs", icon: "history" },
+  { to: "/admin/journal", label: "Journal de modération", icon: "history" },
   { to: "/admin/parametres", label: "Paramètres", icon: "settings" },
 ];
 
@@ -44,14 +42,14 @@ export const ADMIN_TITLES = {
   "/admin/moderation": "Annonces à modérer",
   "/admin/litiges": "Litiges",
   "/admin/promotions": "Promotions",
-  "/admin/journal": "Journal des modérateurs",
+  "/admin/journal": "Journal de modération",
   "/admin/parametres": "Paramètres",
   "/admin/signalements": "Signalements",
   "/admin/commandes": "Commandes",
 };
 
 /* ---------- Pagination ---------- */
-export const PAGE_SIZES = { users: 10, moderation: 10, log: 15 };
+export const PAGE_SIZES = { users: 10, moderation: 10, log: 20 }; // journal : 20 par page côté API
 
 /* ---------- Rôles ---------- */
 // ⚠️ À comparer avec l'enum « role » du Swagger (GET /v1/admin/utilisateurs).
@@ -64,23 +62,6 @@ export const ROLES = [
 export const ROLE_VALUES = ROLES.map((r) => r.value);
 export const roleMeta = (value) =>
   ROLES.find((r) => r.value === value) ?? { value, label: value || "—", short: value || "—", plural: value || "—", tone: "neutral", desc: "" };
-
-/* ---------- Tableau de bord ---------- */
-export const DASHBOARD_PERIODS = [
-  { id: "7j", label: "7 jours" },
-  { id: "30j", label: "30 jours" },
-  { id: "12m", label: "12 mois" },
-];
-export const PERIOD_LABEL = { "7j": "7 derniers jours", "30j": "30 derniers jours", "12m": "12 derniers mois" };
-
-export const ORDER_STATUS = {
-  en_attente: { label: "En attente", tone: "warning", icon: "schedule" },
-  confirmee: { label: "Confirmée", tone: "info", icon: "check_circle" },
-  expediee: { label: "Expédiée", tone: "primary", icon: "local_shipping" },
-  livree: { label: "Livrée", tone: "success", icon: "inventory" },
-  annulee: { label: "Annulée", tone: "neutral", icon: "cancel" },
-  litige: { label: "Litige", tone: "error", icon: "error" },
-};
 
 /* ---------- Promotions ---------- */
 export const PROMO_STATUS = {
@@ -97,33 +78,36 @@ export const CATEGORY_ICONS = [
   "agriculture", "category",
 ];
 
-/* ---------- Paramètres du site ---------- */
-export const MAX_DELIVERY_FEE = 50000; // FCFA
-export const LEGAL_DOCS = [
-  { id: "cgu", label: "CGU" },
-  { id: "mentions", label: "Mentions légales" },
-  { id: "confidentialite", label: "Confidentialité" },
-];
-
-/* ---------- Journal des modérateurs ---------- */
-export const ACTION_GROUPS = [
-  { id: "toutes", label: "Toutes les actions" },
-  { id: "annonces", label: "Annonces" },
-  { id: "comptes", label: "Comptes" },
-  { id: "signalements", label: "Signalements" },
-];
-
-export const ACTION_META = {
-  annonce_validee: { label: "Annonce validée", tone: "success", icon: "check_circle", group: "annonces" },
-  annonce_rejetee: { label: "Annonce rejetée", tone: "error", icon: "cancel", group: "annonces" },
-  annonce_retiree: { label: "Annonce retirée", tone: "warning", icon: "visibility_off", group: "annonces" },
-  compte_suspendu: { label: "Compte suspendu", tone: "error", icon: "block", group: "comptes" },
-  compte_reactive: { label: "Compte réactivé", tone: "primary", icon: "lock_open", group: "comptes" },
-  signalement_traite: { label: "Signalement traité", tone: "success", icon: "flag", group: "signalements" },
-  signalement_classe: { label: "Signalement classé", tone: "warning", icon: "outlined_flag", group: "signalements" },
+/* ---------- Paramètres du site (GET/PATCH /v1/admin/parametres) ---------- */
+// Libellés et aide de chaque clé ; les valeurs et types viennent du backend.
+export const SETTINGS_META = {
+  frais_livraison_defaut: { label: "Frais de livraison", unit: "FCFA", icon: "local_shipping", hint: "Ajoutés à chaque commande. 0 = livraison offerte." },
+  frais_service_fcfa: { label: "Frais de service", unit: "FCFA", icon: "receipt_long", hint: "Montant fixe par commande." },
+  commission_pourcentage: { label: "Commission ALIMMA", unit: "%", icon: "percent", hint: "Pourcentage du prix de l’article, entre 0 et 100." },
+  cgu_url: { label: "Lien des CGU", icon: "description", hint: "Adresse de la page des conditions générales." },
+  mentions_legales_url: { label: "Lien des mentions légales", icon: "gavel", hint: "Adresse de la page des mentions légales." },
 };
-export const actionMeta = (action) =>
-  ACTION_META[action] ?? { label: action || "—", tone: "primary", icon: "history", group: "annonces" };
+
+/* ---------- Journal (GET /v1/admin/journal) ---------- */
+// Le filtre « action » du backend porte sur une valeur exacte.
+export const ACTION_META = {
+  annonce_validee: { label: "Annonce validée", tone: "success", icon: "check_circle" },
+  annonce_rejetee: { label: "Annonce rejetée", tone: "error", icon: "cancel" },
+  annonce_masquee: { label: "Annonce masquée", tone: "warning", icon: "visibility_off" },
+  avis_masque: { label: "Avis masqué", tone: "warning", icon: "rate_review" },
+  signalement_classe: { label: "Signalement classé", tone: "primary", icon: "outlined_flag" },
+  utilisateur_suspendu: { label: "Compte suspendu", tone: "error", icon: "block" },
+  utilisateur_reactive: { label: "Compte réactivé", tone: "success", icon: "lock_open" },
+  utilisateur_role_modifie: { label: "Rôle modifié", tone: "info", icon: "manage_accounts" },
+  litige_tranche_acheteur: { label: "Litige : acheteur remboursé", tone: "info", icon: "gavel" },
+  litige_tranche_vendeur: { label: "Litige : vendeur payé", tone: "info", icon: "gavel" },
+  litige_tranche_partiel: { label: "Litige : remboursement partiel", tone: "info", icon: "gavel" },
+  parametre_modifie: { label: "Paramètre modifié", tone: "gold", icon: "tune" },
+  creation_administrateur: { label: "Administrateur créé", tone: "primary", icon: "admin_panel_settings" },
+  promotion_administrateur: { label: "Promu administrateur", tone: "primary", icon: "admin_panel_settings" },
+  reinitialisation_mdp_administrateur: { label: "Mot de passe admin réinitialisé", tone: "warning", icon: "key" },
+};
+export const actionMeta = (action) => ACTION_META[action] ?? { label: action || "—", tone: "primary", icon: "history" };
 
 /* ---------- Modération des annonces ---------- */
 export const LISTING_CONDITION = { neuf: "Neuf", occasion: "Occasion" };

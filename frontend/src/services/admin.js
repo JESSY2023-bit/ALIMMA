@@ -1,24 +1,21 @@
 // src/services/admin.js — appels API du back-office
-//  • RÉEL (documenté dans le Swagger) : utilisateurs, catégories, file de modération.
-//  • DÉMO (pas d'endpoint dans l'API) : tableau de bord, promotions, journal, paramètres
-//    → pilotés par les flags MOCK de src/config/admin.js. Quand le backend les expose, passez le flag
-//    à false et vérifiez les chemins/formes ci-dessous (ENDPOINTS).
+//  • RÉEL : utilisateurs, catégories, file de modération, statistiques, paramètres et
+//    journal (D2, docs/openapi.yaml de backend-update).
+//  • DÉMO : promotions (la liste n'a pas de route) → flag MOCK.promotions de src/config/admin.js.
 import { api } from "./api";
 import { MOCK, PAGE_SIZES } from "../config/admin";
 import * as mock from "./adminMock";
 import { adminCategoriesSchema, adminCategoryRootSchema, adminUserSchema, adminUsersSchema, moderationListingsSchema, parseOr } from "../schemas/adminApiSchema";
 
-// ⚠️ Chemins SUPPOSÉS (absents du Swagger) — à confirmer avec le backend.
 export const ENDPOINTS = {
-  dashboard: "/admin/tableau-de-bord",
+  statistiques: "/admin/statistiques",
   promotions: "/admin/promotions",
-  moderationLog: "/admin/journal-moderation",
-  moderators: "/admin/moderateurs",
+  journal: "/admin/journal",
   settings: "/admin/parametres",
 };
 
-/** L'API renvoie tantôt un tableau, tantôt { data: [...] } : on accepte les deux. */
-const asList = (body) => (Array.isArray(body) ? body : body?.data ?? []);
+/** L'API renvoie un tableau, { data: [...] } ou une page { count, results } : on accepte les trois. */
+const asList = (body) => (Array.isArray(body) ? body : body?.results ?? body?.data ?? []);
 
 /* ===================== Utilisateurs (GET /v1/admin/utilisateurs) ===================== */
 export async function fetchUsers({ q = "", role } = {}) {
@@ -92,10 +89,10 @@ export async function decideListing(id, payload) {
   return data;
 }
 
-/* ===================== Tableau de bord ===================== */
-export async function fetchDashboard(period = "30j") {
-  if (MOCK.dashboard) return mock.dashboard(period);
-  const { data } = await api.get(ENDPOINTS.dashboard, { params: { periode: period } });
+/* ===================== Tableau de bord (D2) ===================== */
+/** GET /v1/admin/statistiques?du=&au= (dates AAAA-MM-JJ, bornes incluses). */
+export async function fetchStatistiques({ du, au } = {}) {
+  const { data } = await api.get(ENDPOINTS.statistiques, { params: { du: du || undefined, au: au || undefined } });
   return data;
 }
 
@@ -121,29 +118,33 @@ export async function deletePromotion(id) {
   return null;
 }
 
-/* ===================== Journal des modérateurs ===================== */
-export async function fetchModerationLog(filters) {
-  if (MOCK.moderationLog) return mock.moderationLog(filters, PAGE_SIZES.log);
-  const { moderator, from, to, group, page } = filters;
-  const { data } = await api.get(ENDPOINTS.moderationLog, {
-    params: { moderateur: moderator || undefined, du: from || undefined, au: to || undefined, groupe: group !== "toutes" ? group : undefined, page, par_page: PAGE_SIZES.log },
+/* ===================== Journal (D2) ===================== */
+/**
+ * GET /v1/admin/journal (ou /v1/admin/moderateurs/{id}/journal pour un seul modérateur),
+ * filtres action / du / au, paginé : { count, next, previous, results }.
+ */
+export async function fetchJournal({ moderator, from, to, action, page = 1 } = {}) {
+  const url = moderator ? `/admin/moderateurs/${moderator}/journal` : ENDPOINTS.journal;
+  const { data } = await api.get(url, {
+    params: { action: action || undefined, du: from || undefined, au: to || undefined, page },
   });
   return data;
 }
+
+/** Comptes modérateurs et administrateurs, pour le filtre du journal. */
 export async function fetchModerators() {
-  if (MOCK.moderationLog) return mock.fetchModerators();
-  const { data } = await api.get(ENDPOINTS.moderators);
-  return asList(data);
+  const [moderateurs, admins] = await Promise.all([fetchUsers({ role: "moderateur" }), fetchUsers({ role: "administrateur" })]);
+  return [...moderateurs, ...admins].map((u) => ({ id: u.id, nom: u.nom, role: u.role, actif: u.est_actif !== false }));
 }
 
-/* ===================== Paramètres du site ===================== */
+/* ===================== Paramètres du site (D2) ===================== */
+/** GET : [{ cle, valeur (null = valeur par défaut), type: entier|decimal|texte, description }]. */
 export async function fetchSettings() {
-  if (MOCK.settings) return mock.fetchSettings();
   const { data } = await api.get(ENDPOINTS.settings);
   return data;
 }
-export async function saveSettings(payload) {
-  if (MOCK.settings) return mock.saveSettings(payload);
-  const { data } = await api.put(ENDPOINTS.settings, payload);
+/** PATCH { cle: valeur } : tout ou rien (422 avec details[cle]) ; renvoie la liste à jour. */
+export async function saveSettings(changes) {
+  const { data } = await api.patch(ENDPOINTS.settings, changes);
   return data;
 }

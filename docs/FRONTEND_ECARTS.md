@@ -17,6 +17,7 @@ Mis à jour le 10/12/2026 (backend jusqu'au code OTP de démo, commit d966ae2).
 | Frais de livraison avant commande (D-051). | D1 : `GET /v1/parametres/publics` ; le tunnel affiche les frais, le total et les délais (paiement, réponse du vendeur). |
 | Favoris (D-051). | D3 : `GET/POST /v1/favoris`, `DELETE /v1/favoris/{annonce_id}` ; cœur des cartes et de la fiche, page « Mes favoris ». |
 | Code SMS impossible à lire en démo (D-013). | d966ae2 : `OTP_CODE_DEMO` (SMS simulés seulement) et `otp_code_demo` / `mode_demo` dans `GET /parametres/publics` ; le front affiche « Mode démo : code … » sous les cases et un bandeau « Démo ». |
+| Tableau de bord, paramètres, journal admin (D-022 à D-025). | D2 : `GET /v1/admin/statistiques`, `GET/PATCH /v1/admin/parametres`, `GET /v1/admin/journal` et `/v1/admin/moderateurs/{id}/journal` ; écrans réécrits sur ces routes, données fictives retirées. |
 | Compte suspendu (D-069). | D1 : 403 `ACCOUNT_SUSPENDED` quand le mot de passe est juste ; message dédié sur la page de connexion. |
 
 ## Non bloquants
@@ -29,5 +30,7 @@ Mis à jour le 10/12/2026 (backend jusqu'au code OTP de démo, commit d966ae2).
 | Vérification vendeur (KYC) | D-120 | Pas de route. | Badge « vérifié » non affiché. |
 | Preuve d'achat | D-122 | Pas de route. | Non affichée. |
 | Consentement CGU horodaté | D-123 | Pas de route. | Simple lien vers les CGU dans le tunnel. |
-| Tableau de bord, paramètres, journal admin | D-022 à D-025 | Routes D2 disponibles, pas encore branchées. | Écrans du back-office sur données de démonstration (`adminMock`). |
 | TVA | — | Hors MVP. | Non affichée. |
+| Liste des promotions globales | D-023 | `POST /v1/admin/promotions` existe, mais aucune route ne les liste. | Écran « Promotions » encore sur données de démonstration (`adminMock`). |
+| Liste des utilisateurs paginée | D-021 | `GET /v1/admin/utilisateurs` renvoie 20 comptes par page. | Le back-office lit la première page seulement (suffisant au MVP). |
+| Courbe des commandes dans le temps | D-020 | Les statistiques sont des totaux par période, sans série jour par jour. | Répartition des commandes par statut à la place de la courbe. |
