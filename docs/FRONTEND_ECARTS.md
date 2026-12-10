@@ -6,7 +6,7 @@ route réelle du backend (`docs/openapi.yaml`, branche `backend-update`).
 Règle : le front n'invente aucune route. Il affiche un état neutre, ou il code
 contre le contrat prévu quand celui-ci est écrit.
 
-Mis à jour le 10/12/2026 (backend jusqu'aux écarts front, commit 5e1fb43).
+Mis à jour le 10/12/2026 (backend-update fusionné : profil vendeur, suivi, `avis_laisse`, liens légaux).
 
 ## Résolus
 
@@ -26,7 +26,13 @@ Mis à jour le 10/12/2026 (backend jusqu'aux écarts front, commit 5e1fb43).
 | Contact vendeur (D-032). | 5e1fb43 : `GET /v1/annonces/{id}/contact` → `{vendeur_nom, telephone, whatsapp_url}`, appelée seulement au clic sur « Contacter le vendeur » (401 → connexion, 403/404/429 expliqués). Masqué pour le vendeur de l'annonce. |
 | Courbe des commandes (D-020). | 5e1fb43 : `serie_commandes` dans `GET /v1/admin/statistiques` (un point par jour, 92 jours au plus) ; histogramme au tableau de bord. |
 | Profil public vendeur (D-015). | `GET /v1/annonces?vendeur_id=`, `nb_annonces_actives`, `nb_abonnes`, `est_suivi` dans `ProfilPublic`, `POST/DELETE /v1/follows/{id}` (204, idempotents) : annonces, compteurs et « Suivre » branchés. Les ventes réalisées ne sont pas exposées : compteur non affiché. |
+| Avis déjà laissé (D-070). | `avis_laisse` dans `Commande` (détail et liste) : formulaire seulement si faux, raccourci « Noter » dans « Mes commandes ». |
+| Liens CGU et mentions légales (D-100). | `cgu_url` et `mentions_legales_url` dans `GET /v1/parametres/publics` ; repli sur les pages `/legal/…` (projets) tant qu'ils valent null. |
 | Compte suspendu (D-069). | D1 : 403 `ACCOUNT_SUSPENDED` quand le mot de passe est juste ; message dédié sur la page de connexion. |
+
+## Hors MVP (non livré)
+
+Les opérations de l'openapi marquées `x-livraison: "V1.1|V1.2|V2 (non livré)"` (résumé « [Non livré — version] ») ne sont pas branchées : alertes, commentaires et leur modération (D-062, V1.2), enchères, livreur, espèces, parrainage, import, boutique, export comptable (D-118, US-050 Vendeur Pro, V2), promotions et statistiques vendeur. Décision du 10/12/2026.
 
 ## Reportés après le financement
 
@@ -42,7 +48,3 @@ Acompte, vérification vendeur (KYC), preuve d'achat, consentement CGU horodaté
 | Consentement CGU horodaté | D-123 | Pas de route. | Simple lien vers les CGU dans le tunnel. |
 | TVA | — | Hors MVP. | Non affichée. |
 | Contact du support | D-116 | Pas de route d'assistance ni de numéro officiel. | Centre d'aide sans formulaire : il renvoie vers « Mes commandes » (suivi et litige). |
-| Liens des CGU et mentions légales | D-100 | `cgu_url` et `mentions_legales_url` existent dans les paramètres admin mais sont vides et non publics. | Textes en projet dans `config/legal.js`, pages `/legal/:page`, bandeau « en cours de validation juridique ». Informations de société marquées « à compléter ». |
-| Export comptable | D-118 | `GET /v1/vendeur/commandes/export` est décrit dans l'openapi (tag « Vendeur Pro ») mais n'existe pas dans le backend (404). La maquette prévoit aussi Excel et une génération suivie (`EXPORT_FAILED`), absents du contrat. | Écran non construit pour ne pas montrer un bouton qui échoue. À faire quand la route sera livrée (CSV d'abord). |
-| Commentaires publics et leur modération | D-062 (D-071 en [V1.2]) | `GET/POST /v1/annonces/{id}/commentaires` et `/v1/moderation/commentaires/{id}` sont décrits dans l'openapi mais absents du backend (404). Les questions publiques sont [V1.2] dans la maquette. | Ni commentaires sur la fiche annonce ni écran de modération. Les avis (D-070) et les signalements couvrent le MVP. |
-| Avis déjà laissé | D-070 | La commande ne dit pas si l'acheteur a déjà noté le vendeur. | Le formulaire s'affiche sur toute commande terminée ; un 409 `REVIEW_EXISTS` est traité comme « merci, avis déjà publié ». Suggestion : `avis_laisse` (bool) dans `Commande`. |

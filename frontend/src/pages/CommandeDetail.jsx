@@ -2,8 +2,8 @@
 // ?confirmation=1 affiche le bandeau « Commande confirmée » juste après le tunnel.
 // La même page sert à l'acheteur et au vendeur : les actions proposées dépendent
 // du rôle de l'utilisateur dans la commande et de la machine à états du backend.
-import { useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useActionCommande, useCommande } from '../hooks/useCommandes';
 import { useLaisserAvis } from '../hooks/useSocial';
 import { useAuthContext } from '../hooks/useAuthContext';
@@ -220,7 +220,14 @@ export default function CommandeDetail() {
               <Icon name="report" size={18} /> Signaler un problème
             </Link>
           )}
-          {!estVendeur && c.statut === 'terminee' && <AvisVendeur commandeId={c.id} vendeurId={c.vendeur_id} vendeurNom={article.vendeur_nom} />}
+          {/* Formulaire seulement si l'acheteur n'a pas encore noté (avis_laisse, D-070). */}
+          {!estVendeur && c.statut === 'terminee' && !c.avis_laisse && <AvisVendeur commandeId={c.id} vendeurId={c.vendeur_id} vendeurNom={article.vendeur_nom} />}
+          {!estVendeur && c.statut === 'terminee' && c.avis_laisse && (
+            <p className="tn-note tn-note--info">
+              <Icon name="star" filled size={20} />
+              <span>Vous avez noté ce vendeur. <Link to={`/vendeurs/${c.vendeur_id}`}>Voir son profil et les avis</Link></span>
+            </p>
+          )}
 
           <div className="tn-note tn-note--trust">
             <Icon name="verified_user" filled size={22} />
@@ -238,8 +245,9 @@ const MAX_COMMENTAIRE = 500;
 
 /**
  * Avis sur le vendeur (D-070) : une note de 1 à 5 et un commentaire facultatif,
- * une seule fois, sur une commande terminée. Le 409 REVIEW_EXISTS signifie
- * qu'un avis a déjà été laissé : on l'indique simplement (l'API ne le dit pas avant).
+ * une seule fois, sur une commande terminée pas encore notée (`avis_laisse` faux).
+ * Le 409 REVIEW_EXISTS (avis posté entre-temps, ex. sur un autre appareil) est traité
+ * comme un succès. Arrivée par « Noter » (#noter) : le formulaire défile à l'écran.
  */
 function AvisVendeur({ commandeId, vendeurId, vendeurNom }) {
   const laisser = useLaisserAvis();
@@ -247,6 +255,10 @@ function AvisVendeur({ commandeId, vendeurId, vendeurNom }) {
   const [commentaire, setCommentaire] = useState('');
   const [fait, setFait] = useState(false);
   const [erreur, setErreur] = useState('');
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash === '#noter') document.getElementById('noter')?.scrollIntoView({ block: 'center' });
+  }, [hash]);
 
   if (fait) {
     return (

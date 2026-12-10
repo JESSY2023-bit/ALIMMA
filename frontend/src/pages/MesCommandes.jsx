@@ -132,6 +132,12 @@ export default function MesCommandes() {
                       <Icon name="task_alt" size={14} /><span>Confirmer</span>
                     </Link>
                   )}
+                  {/* Commande terminée pas encore notée (avis_laisse, D-070). */}
+                  {c.statut === 'terminee' && c.avis_laisse === false && (
+                    <Link to={`/commandes/${c.id}#noter`} className="commande-row__pill-btn commande-row__pill-btn--rate">
+                      <Icon name="star" size={14} /><span>Noter</span>
+                    </Link>
+                  )}
                   <Link to={`/commandes/${c.id}`} className="commande-row__detail-link">Suivre</Link>
                 </div>
               </div>

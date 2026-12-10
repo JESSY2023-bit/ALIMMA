@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Logo } from "../ui";
 import { FOOTER_COLUMNS } from "../../config/navigation";
+import LienLegal from "./LienLegal";
 
 export default function Footer() {
   return (
@@ -23,7 +24,7 @@ export default function Footer() {
               <h2>{col.title}</h2>
               <ul>
                 {col.links.map((l) => (
-                  <li key={l.label}><Link to={l.to}>{l.label}</Link></li>
+                  <li key={l.label}>{l.legal ? <LienLegal page={l.legal}>{l.label}</LienLegal> : <Link to={l.to}>{l.label}</Link>}</li>
                 ))}
               </ul>
             </nav>

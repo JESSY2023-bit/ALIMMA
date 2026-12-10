@@ -26,6 +26,7 @@ import {
   MODE_PAIEMENT_COD, MODE_PAIEMENT_MOMO, formatFcfa, loadAdresse, loadPromo, saveAdresse, savePromo,
 } from '../utils/checkout';
 import { MODE_REMISE } from '../config/statuts';
+import LienLegal from '../components/layout/LienLegal';
 
 const STEPS = ['Remise', 'Paiement', 'Récapitulatif'];
 
@@ -317,7 +318,7 @@ export default function Checkout() {
               {estMomo && (
                 <p className="tn-note tn-note--info"><Icon name="smartphone" size={20} /> <span>Après confirmation, validez la demande sur votre téléphone avec votre code secret. Vous avez {delaiPaiement} minutes.</span></p>
               )}
-              <p className="tn-fine">En confirmant, vous acceptez les <Link to="/legal/cgu" target="_blank">conditions générales</Link>.</p>
+              <p className="tn-fine">En confirmant, vous acceptez les <LienLegal page="cgu" nouvelOnglet>conditions générales</LienLegal>.</p>
             </section>
           ) : (
             <section className="tn-card tn-card--idle" aria-label="Récapitulatif">

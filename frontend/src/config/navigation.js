@@ -37,9 +37,9 @@ export const FOOTER_COLUMNS = [
     links: [
       { label: "Suivre ma commande", to: "/mes-commandes" },
       { label: "Centre d’aide", to: "/aide" },
-      { label: "Conditions générales (CGU)", to: "/legal/cgu" },
-      { label: "Mentions légales", to: "/legal/mentions-legales" },
-      { label: "Politique de confidentialité", to: "/legal/confidentialite" },
+      { label: "Conditions générales (CGU)", to: "/legal/cgu", legal: "cgu" },
+      { label: "Mentions légales", to: "/legal/mentions-legales", legal: "mentions-legales" },
+      { label: "Politique de confidentialité", to: "/legal/confidentialite", legal: "confidentialite" },
     ],
   },
 ];

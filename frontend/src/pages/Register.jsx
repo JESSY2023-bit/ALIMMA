@@ -13,6 +13,7 @@ import {
 } from "../components/ui";
 import { toE164 } from "../utils/phone";
 import { apiMessage, applyApiFieldErrors, fieldError, isNetworkOrServerError } from "../utils/apiErrors";
+import LienLegal from "../components/layout/LienLegal";
 
 export default function Register() {
   const navigate = useNavigate();
@@ -150,8 +151,8 @@ export default function Register() {
           error={errors.cgu?.message}
           label={
             <>
-              J’accepte les <Link to="/legal/cgu" target="_blank" className="ui-link">CGU</Link> et la{" "}
-              <Link to="/legal/confidentialite" target="_blank" className="ui-link">politique de confidentialité</Link>
+              J’accepte les <LienLegal page="cgu" nouvelOnglet className="ui-link">CGU</LienLegal> et la{" "}
+              <LienLegal page="confidentialite" nouvelOnglet className="ui-link">politique de confidentialité</LienLegal>
             </>
           }
           {...register("cgu")}
