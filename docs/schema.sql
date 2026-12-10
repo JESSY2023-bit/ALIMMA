@@ -474,18 +474,22 @@ CREATE TABLE avis (
 CREATE INDEX idx_avis_vendeur ON avis(vendeur_id, created_at DESC);
 
 CREATE TABLE follows (
-    follower_id     BIGINT NOT NULL REFERENCES utilisateurs(id) ON DELETE CASCADE,
+    id              BIGSERIAL PRIMARY KEY,
+    suiveur_id      BIGINT NOT NULL REFERENCES utilisateurs(id) ON DELETE CASCADE,
     vendeur_id      BIGINT NOT NULL REFERENCES utilisateurs(id) ON DELETE CASCADE,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    PRIMARY KEY (follower_id, vendeur_id)
+    CONSTRAINT follow_unique UNIQUE (suiveur_id, vendeur_id)
 );
+CREATE INDEX idx_follows_vendeur ON follows(vendeur_id);
 
 CREATE TABLE favoris (
+    id              BIGSERIAL PRIMARY KEY,
     utilisateur_id  BIGINT NOT NULL REFERENCES utilisateurs(id) ON DELETE CASCADE,
     annonce_id      BIGINT NOT NULL REFERENCES annonces(id) ON DELETE CASCADE,
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    PRIMARY KEY (utilisateur_id, annonce_id)
+    CONSTRAINT favori_unique UNIQUE (utilisateur_id, annonce_id)
 );
+CREATE INDEX idx_favoris_utilisateur ON favoris(utilisateur_id, created_at DESC);
 
 CREATE TABLE commentaires (
     id              BIGSERIAL PRIMARY KEY,

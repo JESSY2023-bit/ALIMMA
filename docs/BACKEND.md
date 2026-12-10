@@ -157,6 +157,11 @@ Dans chaque app, on retrouve la même répartition :
   ne peut ni publier ni acheter (permission `TelephoneVerifie`,
   code `PHONE_NOT_VERIFIED`).
 - Détails : `docs/AUTHENTIFICATION.md`.
+- **Profil public et suivi** : `GET utilisateurs/{id}` (public, seulement pour
+  un compte qui a au moins une annonce) donne `nb_annonces_actives`,
+  `nb_abonnes` et `est_suivi` (null sans jeton). `POST/DELETE
+  follows/{vendeur_id}` (`abonnements.py`, table `follows`) sont idempotents.
+  Les annonces d'un vendeur : `GET annonces?vendeur_id=`.
 
 ### catalogue — annonces
 
@@ -554,6 +559,7 @@ Ce qui est en place, et ce qu'il ne faut pas casser :
 
 | Date | Tâche | Résumé |
 |---|---|---|
+| 10/12/2026 | Profil public vendeur | Filtre `vendeur_id` sur `GET annonces` ; suivre un vendeur (`POST/DELETE follows/{vendeur_id}`, table `follows`, idempotent) ; profil public avec `nb_annonces_actives`, `nb_abonnes` et `est_suivi` (null si anonyme). |
 | 10/12/2026 | Écarts front | `GET categories` public, `GET annonces/{id}/contact` (téléphone et WhatsApp, compte vérifié, 30 par jour), `serie_commandes` dans les statistiques (courbe D-020). |
 | 10/12/2026 | Promotions et montants en attente | Gestion des codes promo globaux par l'administrateur (liste, création, fin, suppression d'un code jamais utilisé) ; statistiques : reversements et remboursements en attente de confirmation. |
 | 10/12/2026 | Code OTP de démo et démo hébergée | `OTP_CODE_DEMO` : code fixe quand les SMS sont simulés, exposé dans `parametres/publics` avec `mode_demo`. Nouveau `config.settings.demo` : sécurité de la production (socle `deploye.py`) avec paiements et SMS simulés ; démarrage refusé avec un fournisseur réel. La production refuse toujours la simulation et le code fixe. |

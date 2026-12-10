@@ -264,6 +264,10 @@ def test_profil_public_ne_fuit_aucune_donnee_personnelle(client, utilisateur):
         "note_moyenne",
         "nb_avis",
         "date_inscription",
+        # Compteurs publics et état de suivi : aucune donnée de contact.
+        "nb_annonces_actives",
+        "nb_abonnes",
+        "est_suivi",
     }
 
 

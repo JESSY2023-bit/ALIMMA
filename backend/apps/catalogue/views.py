@@ -61,11 +61,19 @@ def filtrer_annonces_publiques(queryset, params):
     prix_max = params.get("prix_max")
     etat = params.get("etat")
     type_vente = params.get("type_vente")
+    vendeur_id = params.get("vendeur_id")
 
     filtres_actifs = any(
         valeur not in (None, "")
-        for valeur in (q, categorie_id, ville, prix_min, prix_max, etat, type_vente)
+        for valeur in (q, categorie_id, ville, prix_min, prix_max, etat, type_vente, vendeur_id)
     )
+    if vendeur_id:
+        # Annonces d'un vendeur, pour son profil public (seulement les actives,
+        # comme le reste du catalogue).
+        try:
+            queryset = queryset.filter(vendeur_id=int(vendeur_id))
+        except (TypeError, ValueError) as exc:
+            raise ValidationError("vendeur_id doit être un entier.") from exc
     if q:
         # ``trigram_similar`` s'appuie sur l'opérateur PostgreSQL ``%``,
         # compatible avec l'index GIN ``idx_annonces_titre_trgm``.
