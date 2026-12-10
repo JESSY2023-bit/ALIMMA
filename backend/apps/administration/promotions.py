@@ -40,6 +40,9 @@ class PromotionUtilisee(APIException):
 class PromotionSerializer(serializers.ModelSerializer):
     """Code promo global ; les dates sont des jours (Africa/Douala), bornes incluses."""
 
+    # Champ déclaré à la main : sans cela, Django ajoute son propre contrôle
+    # d'unicité (sensible à la casse, message générique) avant validate_code.
+    code = serializers.CharField(max_length=30)
     date_debut = serializers.DateField(write_only=True)
     date_fin = serializers.DateField(write_only=True)
     debut = serializers.DateTimeField(source="date_debut", read_only=True)

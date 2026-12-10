@@ -65,6 +65,8 @@ def test_validations(admin):
         {"code": "a b"},                                       # caractères interdits
     ):
         assert creer(client, admin, **corps).status_code == 422, corps
+    doublon = creer(client, admin, code="NOEL-25").json()
+    assert doublon["details"]["code"] == ["Ce code existe déjà."]
 
 
 @pytest.mark.django_db
