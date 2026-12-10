@@ -4,6 +4,7 @@ import MainLayout from "./components/layout/MainLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import PublicOnlyRoute from "./components/PublicOnlyRoute";
 import RetourEnHaut from "./components/layout/RetourEnHaut";
+import BandeauDemo from "./components/layout/BandeauDemo";
 import { ToastProvider } from "./components/ui";
 import Home from "./pages/Home";
 import Register from "./pages/Register";
@@ -47,6 +48,7 @@ export default function App() {
     <BrowserRouter>
       <ToastProvider>
         <RetourEnHaut />
+        <BandeauDemo />
         <Suspense fallback={null}>
           <Routes>
             {/* AUTH (réservées aux non-connectés) */}

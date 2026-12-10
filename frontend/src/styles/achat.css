@@ -150,3 +150,6 @@
    une seule colonne sur mobile (la grille en dur débordait de l'écran). */
 .annonce-detail__grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 32px; align-items: start; }
 @media (max-width: 900px) { .annonce-detail__grid { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
+
+/* Bandeau de la démo hébergée (mode_demo). */
+.bandeau-demo { display: flex; align-items: center; justify-content: center; gap: var(--espace-2); padding: 6px var(--espace-4); background: var(--or-100); color: var(--or-800); font-size: 13px; font-weight: 600; text-align: center; }

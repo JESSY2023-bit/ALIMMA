@@ -6,7 +6,7 @@ route réelle du backend (`docs/openapi.yaml`, branche `backend-update`).
 Règle : le front n'invente aucune route. Il affiche un état neutre, ou il code
 contre le contrat prévu quand celui-ci est écrit.
 
-Mis à jour le 10/12/2026 (backend jusqu'au lot D, commit 88bffc0).
+Mis à jour le 10/12/2026 (backend jusqu'au code OTP de démo, commit d966ae2).
 
 ## Résolus
 
@@ -16,6 +16,7 @@ Mis à jour le 10/12/2026 (backend jusqu'au lot D, commit 88bffc0).
 | Titre et vignette dans une commande (D-053, D-110). | D1 : `annonce_titre`, `annonce_vignette`, `vendeur_nom` dans `Commande` (`utils/commande.js`). L'aperçu mémorisé à l'achat est supprimé. |
 | Frais de livraison avant commande (D-051). | D1 : `GET /v1/parametres/publics` ; le tunnel affiche les frais, le total et les délais (paiement, réponse du vendeur). |
 | Favoris (D-051). | D3 : `GET/POST /v1/favoris`, `DELETE /v1/favoris/{annonce_id}` ; cœur des cartes et de la fiche, page « Mes favoris ». |
+| Code SMS impossible à lire en démo (D-013). | d966ae2 : `OTP_CODE_DEMO` (SMS simulés seulement) et `otp_code_demo` / `mode_demo` dans `GET /parametres/publics` ; le front affiche « Mode démo : code … » sous les cases et un bandeau « Démo ». |
 | Compte suspendu (D-069). | D1 : 403 `ACCOUNT_SUSPENDED` quand le mot de passe est juste ; message dédié sur la page de connexion. |
 
 ## Non bloquants
@@ -30,4 +31,3 @@ Mis à jour le 10/12/2026 (backend jusqu'au lot D, commit 88bffc0).
 | Consentement CGU horodaté | D-123 | Pas de route. | Simple lien vers les CGU dans le tunnel. |
 | Tableau de bord, paramètres, journal admin | D-022 à D-025 | Routes D2 disponibles, pas encore branchées. | Écrans du back-office sur données de démonstration (`adminMock`). |
 | TVA | — | Hors MVP. | Non affichée. |
-| Code SMS en démo | D-013 | En mode SMS simulé, le code n'est lisible nulle part : inscription et vérification impossibles à tester. | Code fixe en mode simulé demandé au backend (10/12/2026). |

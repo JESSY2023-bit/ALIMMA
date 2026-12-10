@@ -10,6 +10,7 @@ import { Button, Icon, Input, StatusBadge, useToast } from '../components/ui';
 import { OPERATEURS } from '../config/statuts';
 import { formatFcfa, numeroCommande } from '../utils/checkout';
 import { apiMessage, fieldError } from '../utils/apiErrors';
+import CodeDemo from '../components/auth/CodeDemo';
 
 const date = (d) => (d ? new Date(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 
@@ -121,7 +122,10 @@ function CompteReversement() {
           <Input label="Numéro Mobile Money" type="tel" inputMode="tel" prefixText="+237" value={f.numero} onChange={maj('numero')} error={erreurs.numero} />
           <Input label="Nom du titulaire" value={f.nom_titulaire} onChange={maj('nom_titulaire')} error={erreurs.nom_titulaire} />
           {codeEnvoye ? (
+            <>
+            <CodeDemo />
             <Input label="Code reçu par SMS" inputMode="numeric" autoComplete="one-time-code" value={f.code} onChange={maj('code')} error={erreurs.code} />
+            </>
           ) : (
             <Button type="button" variant="secondary" loading={demander.isPending} onClick={envoyerCode}>Recevoir le code de confirmation</Button>
           )}

@@ -24,11 +24,13 @@ const queryClient = new QueryClient({
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      {/* AJOUTER AuthProvider AUTOUR de App */}
       <AuthProvider>
         <App />
       </AuthProvider>
-      <ReactQueryDevtools initialIsOpen={false} />
+      {/* Outil de développement (icône ronde en bas à droite) : il montre les
+          données chargées depuis l'API. Seulement en développement : ni en
+          démo (--mode demo), ni dans le build de production. */}
+      {import.meta.env.MODE === "development" && <ReactQueryDevtools initialIsOpen={false} />}
     </QueryClientProvider>
   </StrictMode>
 );

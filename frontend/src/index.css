@@ -477,6 +477,7 @@ textarea.ui-control__input { min-height: 72px; resize: vertical; }
 }
 
 .mt-4 { margin-top: var(--espace-4); }
+.mb-4 { margin-bottom: var(--espace-4); }
 
 /* ==========================================================================
    15. Layout du site : TopBar, en-tête, recherche, barre de catégories,

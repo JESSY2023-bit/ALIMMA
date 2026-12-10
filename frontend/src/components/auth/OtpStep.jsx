@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button, Icon, Notice, OtpInput } from "../ui";
 import { formatMMSS, formatMSS, useCountdown } from "../../hooks/useCountdown";
+import CodeDemo from "./CodeDemo";
 
 /**
  * Saisie du code SMS : 6 cases, validation automatique au 6e chiffre, expiration (5 min),
@@ -42,6 +43,7 @@ export default function OtpStep({
   return (
     <>
       <div className="flow__content">
+        <CodeDemo className="mb-4" />
         <OtpInput
           value={code}
           onChange={(v) => {
