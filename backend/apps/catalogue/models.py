@@ -2,6 +2,7 @@
 from decimal import Decimal
 
 from django.db import models
+from django.db.models.functions import Now
 from django.contrib.postgres.indexes import GinIndex, GistIndex
 from django.utils import timezone
 
@@ -189,3 +190,22 @@ class AnnonceImage(models.Model):
         db_table = "annonce_images"
         indexes = [models.Index(fields=["annonce"], name="idx_annonce_images_annonce")]
         ordering = ("ordre", "id")
+
+
+class Favori(models.Model):
+    """Annonce mise de côté par un utilisateur (D3) ; une seule fois par annonce."""
+
+    utilisateur = models.ForeignKey(
+        "accounts.Utilisateur", on_delete=models.CASCADE, related_name="favoris"
+    )
+    annonce = models.ForeignKey(Annonce, on_delete=models.CASCADE, related_name="favoris")
+    created_at = models.DateTimeField(default=timezone.now, db_default=Now())
+
+    class Meta:
+        db_table = "favoris"
+        constraints = [
+            models.UniqueConstraint(fields=["utilisateur", "annonce"], name="favori_unique"),
+        ]
+        indexes = [
+            models.Index(fields=["utilisateur", "-created_at"], name="idx_favoris_utilisateur")
+        ]

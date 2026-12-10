@@ -1,6 +1,7 @@
 """Routes du catalogue."""
 from django.urls import path
 
+from .favoris import FavoriDetailView, FavorisView
 from .views import (
     AnnonceDetailView,
     AnnoncesCarteView,
@@ -23,4 +24,7 @@ urlpatterns = [
         CategorieAdministrationDetailView.as_view(),
         name="admin-categorie-detail",
     ),
+    # Favoris (D3)
+    path("favoris", FavorisView.as_view(), name="favoris"),
+    path("favoris/<int:annonce_id>", FavoriDetailView.as_view(), name="favori-detail"),
 ]
