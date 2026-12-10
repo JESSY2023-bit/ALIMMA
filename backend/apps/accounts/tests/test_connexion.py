@@ -109,6 +109,20 @@ def test_compte_suspendu_ne_peut_pas_se_connecter(client, utilisateur):
 
     response = login(client, utilisateur.email)
 
+    # Bon mot de passe : la vraie raison est donnée (D1), sans jeton.
+    assert response.status_code == 403
+    assert response.json()["code"] == "ACCOUNT_SUSPENDED"
+    assert "access_token" not in response.json()
+
+
+@pytest.mark.django_db
+def test_compte_suspendu_avec_mauvais_mot_de_passe_reste_generique(client, utilisateur):
+    """Sans le bon mot de passe, on ne révèle pas qu'un compte est suspendu."""
+    utilisateur.est_actif = False
+    utilisateur.save(update_fields=["est_actif", "updated_at"])
+
+    response = login(client, utilisateur.email, password="mot-de-passe-invalide")
+
     assert response.status_code == 401
     assert response.json()["message"] == "Identifiants invalides."
 

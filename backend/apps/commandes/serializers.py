@@ -115,6 +115,18 @@ class CommandeSerializer(serializers.ModelSerializer):
     message = serializers.CharField(read_only=True, required=False)
     historique = serializers.SerializerMethodField()
     code_remise = serializers.SerializerMethodField()
+    # Résumé de l'annonce : la liste des commandes s'affiche sans un appel
+    # supplémentaire par ligne.
+    annonce_titre = serializers.CharField(source="annonce.titre", read_only=True)
+    annonce_vignette = serializers.SerializerMethodField()
+    vendeur_nom = serializers.CharField(source="vendeur.nom", read_only=True)
+
+    def get_annonce_vignette(self, commande) -> str | None:
+        """Vignette de la première image de l'annonce (ou l'image si ancienne)."""
+        images = list(commande.annonce.images.all())
+        if not images:
+            return None
+        return images[0].url_vignette or images[0].url
 
     def get_code_remise(self, commande) -> str | None:
         """Le code n'est montré qu'à l'acheteur : c'est sa preuve de réception."""
@@ -135,7 +147,10 @@ class CommandeSerializer(serializers.ModelSerializer):
             "id",
             "acheteur_id",
             "annonce_id",
+            "annonce_titre",
+            "annonce_vignette",
             "vendeur_id",
+            "vendeur_nom",
             "montant_produit",
             "montant_reduction",
             "code_promo",

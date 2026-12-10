@@ -4,7 +4,8 @@ from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.exceptions import NotFound, ValidationError
-from rest_framework.permissions import IsAuthenticated
+from django.conf import settings
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -25,7 +26,7 @@ from .etats import transitionner
 from .models import Commande, HistoriqueStatutCommande
 from .permissions import PeutAcheter
 from .services_commandes import creer_commande, remettre
-from .services import construire_panier, enregistrer_contenu, lire_contenu
+from .services import construire_panier, enregistrer_contenu, frais_livraison, lire_contenu
 
 
 def reponse_panier(utilisateur_id):
@@ -180,10 +181,11 @@ class CommandesView(APIView):
         commandes = Commande.objects.order_by("-created_at").select_related(
             "annonce", "acheteur", "vendeur", "livraison", "code_promo"
         ).prefetch_related(
+            "annonce__images",
             Prefetch(
                 "historique_statuts",
                 queryset=HistoriqueStatutCommande.objects.select_related("acteur"),
-            )
+            ),
         )
         if role == "acheteur":
             commandes = commandes.filter(acheteur=request.user)
@@ -233,10 +235,11 @@ def commande_visible_pour(utilisateur, commande_id):
     queryset = Commande.objects.select_related(
         "annonce", "acheteur", "vendeur", "livraison", "code_promo"
     ).prefetch_related(
+        "annonce__images",
         Prefetch(
             "historique_statuts",
             queryset=HistoriqueStatutCommande.objects.select_related("acteur"),
-        )
+        ),
     )
     if getattr(utilisateur, "role", None) in {"moderateur", "administrateur"}:
         return get_object_or_404(queryset, pk=commande_id)
@@ -338,4 +341,31 @@ class RemiseCommandeView(APIView):
             CommandeSerializer(
                 commande_visible_pour(request.user, id), context={"utilisateur": request.user}
             ).data
+        )
+
+
+class ParametresPublicsView(APIView):
+    """Valeurs que l'application affiche avant toute commande (tunnel d'achat)."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_scope = "public"
+
+    @extend_schema(
+        tags=["Panier & Commandes"],
+        auth=[],
+        responses={200: OpenApiTypes.OBJECT},
+        operation_id="parametres_publics_retrieve",
+        summary="Paramètres publics (frais, délais)",
+    )
+    def get(self, request):
+        """Frais de livraison par défaut et délais du cycle de commande."""
+        return Response(
+            {
+                "frais_livraison_fcfa": frais_livraison(),
+                "delai_paiement_minutes": settings.PAIEMENT_EXPIRATION_MINUTES,
+                "delai_reponse_vendeur_heures": 24,
+                "delai_confirmation_heures": settings.SEQUESTRE_DELAI_CONFIRMATION_HEURES,
+                "delai_reponse_litige_heures": settings.LITIGE_DELAI_REPONSE_HEURES,
+            }
         )
