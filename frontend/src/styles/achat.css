@@ -153,3 +153,74 @@
 
 /* Bandeau de la démo hébergée (mode_demo). */
 .bandeau-demo { display: flex; align-items: center; justify-content: center; gap: var(--espace-2); padding: 6px var(--espace-4); background: var(--or-100); color: var(--or-800); font-size: 13px; font-weight: 600; text-align: center; }
+
+/* ---------- Responsive : bannière d'accueil ---------- */
+.hero-banner { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 24px; width: 100%; box-sizing: border-box; padding: 48px 32px; border-radius: var(--rayon-xl); background: var(--marque-primaire); color: var(--neutre-0); }
+.hero-banner__texte { position: relative; z-index: 1; flex: 1 1 auto; min-width: 0; max-width: 700px; }
+.hero-banner__titre { margin-bottom: 16px; overflow-wrap: anywhere; }
+.hero-banner__sous-titre { margin: 0 0 32px; color: var(--violet-200); font-size: 18px; }
+.hero-banner__recherche { display: flex; gap: 8px; max-width: 600px; padding: 8px; border-radius: var(--rayon-md); background: var(--neutre-0); }
+.hero-banner__champ { display: flex; align-items: center; flex: 1; min-width: 0; padding-left: 12px; color: var(--texte-tertiaire); }
+.hero-banner__champ input { flex: 1; min-width: 0; min-height: 40px; padding: 0 12px; border: 0; outline: none; background: transparent; color: var(--texte-principal); font: 400 16px/24px var(--font-corps); }
+.hero-banner__deco { position: relative; z-index: 1; flex: none; display: grid; place-items: center; width: 200px; height: 200px; border-radius: 50%; background: rgba(255, 255, 255, 0.1); }
+.hero-banner__deco .material-symbols-rounded { opacity: 0.8; }
+/* La bannière réagit à SA largeur (pas à celle de l'écran) : sur grand écran elle est
+   dans la colonne du milieu, donc parfois aussi étroite que sur tablette. */
+.hero-banner { container-type: inline-size; }
+@container (max-width: 720px) { .hero-banner__deco { display: none; } }
+@container (max-width: 480px) {
+  .hero-banner__sous-titre { margin-bottom: 20px; font-size: 16px; }
+  .hero-banner__recherche { flex-direction: column; }
+  .hero-banner__recherche .ui-btn { width: 100%; }
+}
+@media (max-width: 640px) { .hero-banner { padding: 28px 20px; } }
+
+/* ---------- Responsive : cibles tactiles (au moins 44 px de haut sur téléphone) ---------- */
+.h-icon { display: grid; place-items: center; min-width: 44px; min-height: 44px; }
+.tn-back { min-height: 44px; }
+.ui-crumb a { display: inline-flex; align-items: center; min-height: 32px; }
+
+/* ---------- Responsive : en-tête ----------
+   La recherche est enveloppée dans .search-wrapper : c'est lui qui doit passer
+   sur sa propre ligne sous 1024 px, pour que les icônes restent à côté du logo. */
+.header__inner > .search-wrapper { order: 3; flex: 1 1 100%; }
+@media (min-width: 1024px) { .header__inner > .search-wrapper { order: 0; flex: 1 1 auto; min-width: 0; max-width: 680px; } }
+
+/* ---------- Responsive : cartes d'annonce et barre de tri (petits téléphones) ---------- */
+/* Le prix passe à la ligne avant « FCFA » plutôt que d'être coupé par la carte. */
+.ac__price { white-space: normal; }
+.ac__price small { white-space: nowrap; }
+/* Le lieu s'arrête par « … » avant le bouton d'achat (au lieu de passer dessous). */
+.ac__place { min-width: 0; }
+.ac__lieu { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 400px) {
+  .ac__body { padding: 10px 10px 12px; }
+  .ac__price { font-size: 17px; line-height: 22px; }
+  /* Le tri prend toute une ligne sous « Filtres » et l'affichage grille/liste. */
+  .sr-tools { flex-wrap: wrap; }
+  .sr-sort { order: 3; flex: 1 1 100%; }
+}
+
+/* ---------- Responsive : boutons pleine largeur ----------
+   Sur petit téléphone, un libellé long (« Payer 487 000 FCFA avec Orange Money »)
+   passe sur deux lignes au lieu d'être coupé. */
+.ui-btn--full { white-space: normal; text-align: center; line-height: 1.25; padding-block: 8px; }
+
+/* ---------- Responsive : publier / modifier une annonce ---------- */
+.pub-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+.pub-form { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.pub-panel { padding: 24px; }
+.pub-panel--pile { display: flex; flex-direction: column; gap: 16px; }
+.pub-2col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.pub-actions { display: flex; justify-content: flex-end; gap: 12px; }
+.pub-apercu { position: sticky; top: 100px; }
+@media (max-width: 900px) {
+  .pub-layout { grid-template-columns: minmax(0, 1fr); }
+  /* L'aperçu passe sous le formulaire, en petit. */
+  .pub-apercu { position: static; max-width: 360px; }
+}
+@media (max-width: 560px) {
+  .pub-2col { grid-template-columns: minmax(0, 1fr); }
+  .pub-panel { padding: 16px; }
+  .pub-actions .ui-btn { width: 100%; white-space: normal; }
+}

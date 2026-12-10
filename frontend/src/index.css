@@ -364,7 +364,7 @@ textarea.ui-control__input { min-height: 72px; resize: vertical; }
 .auth__chips { display: flex; gap: var(--espace-2); margin: var(--espace-4) calc(var(--espace-4) * -1) 0; padding: 0 var(--espace-4); overflow-x: auto; scrollbar-width: none; }
 .auth__chips::-webkit-scrollbar { display: none; }
 .auth__chip { flex: none; display: flex; align-items: center; gap: var(--espace-2); padding: 6px 12px 6px 6px; background: var(--neutre-0); color: var(--texte-principal); border-radius: var(--rayon-md); font: 700 14px/1 var(--font-corps); }
-.auth__chip small, .showcase-card small { font: 600 11px/1 var(--font-corps); }
+.auth__chip small, .showcase-card small { font: 600 12px/1 var(--font-corps); }
 .auth__thumb { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: var(--rayon-sm); background: var(--neutre-100); color: var(--marque-primaire); }
 
 .auth__sheet { flex: 1; background: var(--neutre-0); border-radius: var(--rayon-xl) var(--rayon-xl) 0 0; padding: var(--espace-6) var(--espace-4) var(--espace-8); }
@@ -1262,7 +1262,7 @@ textarea.ui-control__input { min-height: 72px; resize: vertical; }
 }
 
 .promo-side-card__tag {
-  font-size: 0.7rem;
+  font-size: 0.75rem; /* 12 px minimum */
   font-weight: 700;
   letter-spacing: 0.04em;
   color: #b45309;
@@ -1273,7 +1273,7 @@ textarea.ui-control__input { min-height: 72px; resize: vertical; }
   background: rgba(255, 255, 255, 0.14);
   padding: 3px 8px;
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: 0.75rem; /* 12 px minimum */
 }
 
 .promo-side-card__title {
@@ -1591,7 +1591,7 @@ textarea.ui-control__input { min-height: 72px; resize: vertical; }
   gap: 3px;
   background: #fef3c7;
   color: #b45309;
-  font-size: 0.72rem;
+  font-size: 0.75rem; /* 12 px minimum */
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 999px;
@@ -1684,14 +1684,14 @@ textarea.ui-control__input { min-height: 72px; resize: vertical; }
   gap: 4px;
   background: #f59e0b;
   color: #18181b;
-  font-size: 0.72rem;
+  font-size: 0.75rem; /* 12 px minimum */
   font-weight: 700;
   padding: 3px 9px;
   border-radius: 999px;
 }
 
 .cta-banner__eyebrow {
-  font-size: 0.72rem;
+  font-size: 0.75rem; /* 12 px minimum */
   font-weight: 800;
   letter-spacing: 0.05em;
   color: #3b2875;

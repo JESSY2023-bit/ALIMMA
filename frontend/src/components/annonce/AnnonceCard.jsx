@@ -31,7 +31,7 @@ export default function AnnonceCard({ annonce, layout = 'grid' }) {
           <p className="ac__rating"><Icon name="star" filled size={14} /> <strong>{note.toFixed(1).replace('.', ',')}</strong></p>
         )}
         <p className="ac__price">{formatFcfa(annonce.prix).replace(' FCFA', '')} <small>FCFA</small></p>
-        <p className="ac__place"><Icon name="location_on" size={14} /> {lieu}</p>
+        <p className="ac__place"><Icon name="location_on" size={14} /> <span className="ac__lieu">{lieu}</span></p>
         {!isAuction && (
           // Le tunnel est protégé : un visiteur passe par la connexion puis y revient.
           <Link to={`/commander/${annonce.id}`} className="ac__cart" aria-label={`Acheter « ${annonce.titre} »`}>

@@ -316,6 +316,11 @@
 /* Journal */
 .adm-logfilters { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--espace-4); align-items: end; }
 .adm-daterange { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--espace-2); }
+@media (max-width: 400px) {
+  /* Très petit téléphone : « Du » et « Au » l’un sous l’autre, chaque date lisible en entier. */
+  .adm-daterange { grid-template-columns: minmax(0, 1fr); }
+  .adm-daterange > span[aria-hidden] { display: none; }
+}
 .adm-logfilters__reset { justify-self: start; }
 @media (min-width: 768px) {
   .adm-logfilters { grid-template-columns: repeat(2, minmax(0, 1fr)); }

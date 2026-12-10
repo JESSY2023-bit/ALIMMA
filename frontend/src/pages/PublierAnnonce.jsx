@@ -5,7 +5,7 @@
           
 
 //         {/* Section 3 : Type de vente */}
-//         <section className="panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+//         <section className="panel pub-panel pub-panel--pile">
 //           <h2 className="t-h3">3. Type de vente et prix</h2>
           
 
@@ -105,8 +105,9 @@ export default function PublierAnnonce() {
   };
 
   return (
-    <div className="site-wrap page" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: '32px' }}>
-      <form onSubmit={handleSubmit(onSubmit)} style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    // Mise en page responsive : classes pub-* dans styles/achat.css (une colonne sous 900 px).
+    <div className="site-wrap page pub-layout">
+      <form onSubmit={handleSubmit(onSubmit)} className="pub-form">
         <h1 className="t-h1">Publier une annonce</h1>
 
         {globalError && (
@@ -117,7 +118,7 @@ export default function PublierAnnonce() {
         )}
 
         {/* Photos */}
-        <section className="panel" style={{ padding: '24px' }}>
+        <section className="panel pub-panel">
           <h2 className="t-h3" style={{ marginBottom: '16px' }}>1. Photos</h2>
           <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
             {images.map((img, i) => (
@@ -137,12 +138,12 @@ export default function PublierAnnonce() {
         </section>
 
         {/* Infos */}
-        <section className="panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <section className="panel pub-panel pub-panel--pile">
           <h2 className="t-h3">2. Informations</h2>
           
           <Input label="Titre" placeholder="Ex: MacBook Air M1..." error={errors.titre?.message} {...register('titre')} />
           
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+          <div className="pub-2col">
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
               <label className="ui-label">Catégorie *</label>
               <div className="ui-control ui-select" style={{ position: 'relative' }}>
@@ -171,14 +172,14 @@ export default function PublierAnnonce() {
         </section>
 
         {/* Prix */}
-        <section className="panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <section className="panel pub-panel pub-panel--pile">
           <h2 className="t-h3">3. Type de vente et prix</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+          <div className="pub-2col">
             <Input label="Prix (FCFA)" type="number" error={errors.prix?.message} {...register('prix', { valueAsNumber: true })} />
           </div>
         </section>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
+        <div className="pub-actions">
           <Button type="submit" variant="primary" size="lg" loading={createMutation.isPending}>
             <Icon name="send" /> Envoyer en modération
           </Button>
@@ -186,7 +187,7 @@ export default function PublierAnnonce() {
       </form>
 
       {/* Aperçu */}
-      <aside style={{ position: 'sticky', top: '100px', height: 'fit-content' }}>
+      <aside className="pub-apercu">
         <h3 className="t-h4" style={{ marginBottom: '16px' }}>Aperçu</h3>
         <div className="panel" style={{ padding: '16px' }}>
           <div style={{ aspectRatio: '1/1', background: 'var(--neutre-100)', borderRadius: '8px', display: 'grid', placeItems: 'center', overflow: 'hidden' }}>

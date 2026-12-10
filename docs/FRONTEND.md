@@ -159,6 +159,16 @@ pour les listes et les cartes ; la galerie de la fiche utilise `images`
   test).
 - **Pas de `console.log`** (règle ESLint) : seuls `console.warn` et
   `console.error` sont permis.
+- **Responsive** : chaque écran doit marcher de **320 px** (petit téléphone) à
+  1440 px et plus. Largeurs vérifiées : 320, 360, 390, 430 (téléphones), 768
+  (tablette), 1024, 1280, 1440 (ordinateur). Règles :
+  - pas de grille en colonnes fixes dans un `style={{…}}` : une classe CSS
+    avec un `@media` (exemple : `pub-*` dans `styles/achat.css`) ;
+  - un bloc qui vit dans une colonne étroite réagit à **sa** largeur
+    (`container-type` + `@container`, exemple : la bannière d'accueil) ;
+  - aucun débordement horizontal, aucun texte coupé (prix, boutons, listes) ;
+  - cibles tactiles d'au moins 44 px de haut, texte d'au moins 12 px ;
+  - un bouton pleine largeur peut passer sur deux lignes (`.ui-btn--full`).
 
 ## 5. Sécurité
 
@@ -209,6 +219,7 @@ la durée courte de l'access token (30 min).
 
 | Date | Tâche | Résumé |
 |---|---|---|
+| 10/12/2026 | Revue responsive (téléphone, tablette, ordinateur) | Tous les écrans mesurés à 8 largeurs (320 → 1440 px) avec les 4 rôles : débordement, texte coupé, champs trop étroits, cibles tactiles. Corrigé : page « Publier / Modifier une annonce » (colonnes fixes, champ prix de 28 px sur téléphone) ; bannière d'accueil (champ de recherche écrasé, et la recherche ne faisait rien : elle mène maintenant à `/recherche`) ; en-tête (icône « Mes commandes » seule sur une ligne sous 1024 px) ; cartes d'annonce (prix coupé, lieu sous le bouton d'achat) ; tri des résultats illisible à 320 px ; bouton « Payer … » coupé ; dates du journal trop étroites ; liens « retour » et fil d'Ariane trop petits au doigt ; badges sous 12 px. |
 | 10/12/2026 | Promotions globales et montants en attente | Écran « Promotions » sur `/admin/promotions` : liste, création (plafond d'utilisations facultatif, erreurs du serveur sous le champ), « Terminer », suppression ; un code déjà utilisé (409 `PROMO_USED`) ne se supprime pas, le dialogue propose alors de le terminer. Données fictives du back-office supprimées (`adminMock.js`, flags `MOCK`). Tableau de bord : remboursements et reversements « en attente » à côté des montants confirmés. Menu d'actions des cartes mobiles au-dessus du bouton collant (il était masqué). Démo locale : services `worker` et `scheduler` nécessaires pour confirmer remboursements et reversements. |
 | 10/12/2026 | Back-office sur vraies données (D2) | Tableau de bord sur `GET /admin/statistiques` (période 7 j / 30 j / 12 mois / tout ; état de la plateforme, commandes par statut, argent, files à traiter) ; paramètres du site sur `GET/PATCH /admin/parametres` (seuls les champs modifiés sont envoyés, erreur du serveur sous le champ) ; journal sur `GET /admin/journal` filtrable par compte, période et action. Les listes paginées `{count, results}` sont lues (la page « Utilisateurs » était vide). Les promotions restaient fictives (branchées ensuite). |
 | 10/12/2026 | Code SMS de démo | Quand le backend simule les SMS, le code fixe (`otp_code_demo`) est rappelé au-dessus des cases (`components/auth/CodeDemo.jsx`) : inscription, connexion, mot de passe oublié, compte de reversement. Bandeau « Démo » sur la démo hébergée (`mode_demo`, `components/layout/BandeauDemo.jsx`). Inscription puis connexion automatique testées de bout en bout dans le navigateur. Backend local : `OTP_CODE_DEMO=000000` avec `SMS_PROVIDER=console`. Outil de développement TanStack Query (icône ronde en bas à droite) masqué en démo. |
