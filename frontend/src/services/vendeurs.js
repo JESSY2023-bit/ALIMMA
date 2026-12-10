@@ -9,3 +9,14 @@ export const fetchProfilPublic = async (id) => {
 };
 
 // Les avis du vendeur : avisVendeur() dans services/social.js.
+
+/** Annonces actives du vendeur : GET /v1/annonces?vendeur_id= → {data, pagination}.
+ *  Appel direct (pas fetchAnnonces) : son repli en cas de 422 montrerait toutes les annonces. */
+export const fetchAnnoncesVendeur = async (id, page = 1) => {
+  const { data } = await api.get('/annonces', { params: { vendeur_id: id, page, par_page: 12 } });
+  return data;
+};
+
+/** Suivre / ne plus suivre : 204, idempotents. 401 non connecté, 422 soi-même, 404 sans annonce. */
+export const suivreVendeur = (id) => api.post(`/follows/${id}`);
+export const nePlusSuivreVendeur = (id) => api.delete(`/follows/${id}`);

@@ -1,13 +1,16 @@
 // src/pages/ProfilVendeur.jsx — Profil public vendeur (maquette D-015) : /vendeurs/:id.
-// Affiché : identité, note, ancienneté, avis des acheteurs, « Signaler ce vendeur ».
-// Pas encore affiché (écarts dans FRONTEND_ECARTS.md) : liste des annonces du vendeur
-// (GET /annonces n'a pas de filtre vendeur), « Suivre » (état non exposé), compteurs de
-// ventes et d'abonnés, badges « vérifié » (vérification reportée après le financement).
-import { Link, useParams } from 'react-router-dom';
-import { Avatar, Breadcrumb, Button, Icon, Rating, Stars } from '../components/ui';
+// Affiché : identité, note, ancienneté, compteurs (annonces, abonnés, avis), « Suivre »,
+// annonces actives (GET /annonces?vendeur_id=), avis des acheteurs, « Signaler ce vendeur ».
+// Pas affiché : ventes réalisées (non exposées) et badges « vérifié » (vérification
+// reportée après le financement).
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Avatar, Breadcrumb, Button, Icon, Rating, Stars, useToast } from '../components/ui';
+import AnnonceCard from '../components/home/AnnonceCard';
 import SignalerAnnonce from '../components/annonce/SignalerAnnonce';
-import { useAvisProfil, useProfilPublic } from '../hooks/useProfilVendeur';
-import { formatDateShort } from '../utils/format';
+import { useAnnoncesVendeur, useAvisProfil, useProfilPublic, useSuivreVendeur } from '../hooks/useProfilVendeur';
+import { useAuthContext } from '../hooks/useAuthContext';
+import { apiMessage } from '../utils/apiErrors';
+import { formatDateShort, formatNumber } from '../utils/format';
 
 const moisAnnee = (date) => (date ? new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(new Date(date)) : '');
 
@@ -43,10 +46,33 @@ function Avis({ avis }) {
   );
 }
 
+/** « Suivre » : un visiteur passe par la connexion ; caché sur son propre profil. */
+function BoutonSuivre({ vendeur }) {
+  const { user, isAuthenticated } = useAuthContext();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const toast = useToast();
+  const suivre = useSuivreVendeur(vendeur.id);
+  if (user && Number(user.id) === Number(vendeur.id)) return null;
+
+  const suivi = vendeur.est_suivi === true;
+  const basculer = () => {
+    if (!isAuthenticated) { navigate('/login', { state: { from: location } }); return; }
+    suivre.mutate(!suivi, { onError: (e) => toast.error(apiMessage(e, 'Action impossible pour le moment.')) });
+  };
+  return (
+    <Button variant={suivi ? 'secondary' : 'primary'} fullWidth onClick={basculer} aria-pressed={suivi}>
+      <Icon name={suivi ? 'how_to_reg' : 'person_add'} size={20} /> {suivi ? 'Abonné' : 'Suivre'}
+    </Button>
+  );
+}
+
 export default function ProfilVendeur() {
   const { id } = useParams();
   const profil = useProfilPublic(id);
   const avis = useAvisProfil(id);
+  // Les annonces ne sont demandées qu'une fois le profil trouvé (id valide, profil visible).
+  const annonces = useAnnoncesVendeur(id, profil.isSuccess && profil.data?.nb_annonces_actives > 0);
 
   if (profil.isLoading) {
     return <div className="site-wrap vendeur"><div className="panel vendeur__carte"><div className="skeleton" style={{ height: 120 }} /></div></div>;
@@ -67,6 +93,13 @@ export default function ProfilVendeur() {
   const v = profil.data;
   const note = Number(v.note_moyenne) || 0;
   const listeAvis = avis.data?.pages.flatMap((p) => p.results) ?? [];
+  const listeAnnonces = annonces.data?.pages.flatMap((p) => p.data ?? []) ?? [];
+  const nbAnnonces = v.nb_annonces_actives ?? 0;
+  const compteurs = [
+    { valeur: nbAnnonces, label: nbAnnonces > 1 ? 'annonces' : 'annonce' },
+    { valeur: v.nb_abonnes ?? 0, label: (v.nb_abonnes ?? 0) > 1 ? 'abonnés' : 'abonné' },
+    { valeur: v.nb_avis ?? 0, label: 'avis' },
+  ];
 
   return (
     <div className="vendeur">
@@ -86,9 +119,40 @@ export default function ProfilVendeur() {
               <span><Icon name="calendar_month" size={18} /> Membre depuis {moisAnnee(v.date_inscription)}</span>
             </p>
           </div>
+          <ul className="vendeur__compteurs" aria-label="En chiffres">
+            {compteurs.map((c) => <li key={c.label}><strong>{formatNumber(c.valeur)}</strong><span>{c.label}</span></li>)}
+          </ul>
           <div className="vendeur__actions">
+            <BoutonSuivre vendeur={v} />
             <SignalerAnnonce type="utilisateur" cibleId={v.id} />
           </div>
+        </section>
+
+        <div className="vendeur__colonnes">
+        <section className="vendeur__annonces" aria-labelledby="vendeur-annonces">
+          <h2 className="t-h3" id="vendeur-annonces">Annonces en ligne ({formatNumber(nbAnnonces)})</h2>
+          {nbAnnonces === 0 && (
+            <div className="panel vendeur__info-bloc">
+              <Icon name="storefront" size={28} />
+              <p>Aucune annonce en ligne pour le moment. Suivez ce vendeur pour être prévenu de ses prochaines annonces.</p>
+            </div>
+          )}
+          {annonces.isError && (
+            <p className="vendeur__info" role="alert">
+              Annonces indisponibles pour le moment. <button type="button" className="ui-link" onClick={() => annonces.refetch()}>Réessayer</button>
+            </p>
+          )}
+          {annonces.isLoading && <p className="vendeur__info">Chargement des annonces…</p>}
+          {listeAnnonces.length > 0 && (
+            <div className="vendeur__grille">
+              {listeAnnonces.map((a) => <AnnonceCard key={a.id} annonce={a} />)}
+            </div>
+          )}
+          {annonces.hasNextPage && (
+            <Button variant="secondary" fullWidth onClick={() => annonces.fetchNextPage()} loading={annonces.isFetchingNextPage}>
+              Voir plus d’annonces
+            </Button>
+          )}
         </section>
 
         <section className="panel vendeur__avis-bloc" aria-labelledby="vendeur-avis">
@@ -123,6 +187,7 @@ export default function ProfilVendeur() {
             </Button>
           )}
         </section>
+        </div>
       </div>
     </div>
   );

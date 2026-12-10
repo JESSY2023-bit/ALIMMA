@@ -1,5 +1,5 @@
 // Carte vendeur de la fiche annonce, avec un lien vers son profil public (D-015).
-// Pas de bouton « Suivre » : l'API ne dit pas si on suit déjà un vendeur (FRONTEND_ECARTS.md).
+// « Suivre » se fait sur le profil public, qui connaît l'état du suivi (est_suivi).
 import { Link } from 'react-router-dom';
 import { Icon } from '../ui/Icon';
 

@@ -4,12 +4,23 @@
 .vendeur__bandeau .ui-crumb, .vendeur__bandeau .ui-crumb a { color: var(--violet-200); }
 .vendeur__bandeau .ui-crumb [aria-current] { color: var(--neutre-0); font-weight: 600; }
 .vendeur__corps { display: grid; gap: 24px; padding-top: 24px; }
-.vendeur__carte { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 24px; padding: 28px; }
+.vendeur__carte { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 220px; align-items: center; gap: 24px; padding: 28px; }
 .vendeur__identite h1 { margin: 0 0 8px; font: 800 clamp(24px, 4vw, 34px)/1.15 var(--font-titre); overflow-wrap: anywhere; }
 .vendeur__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin: 0; color: var(--texte-secondaire); }
 .vendeur__meta > span { display: inline-flex; align-items: center; gap: 6px; }
 .vendeur__nouveau { padding: 2px 10px; border-radius: 999px; background: var(--violet-50); color: var(--marque-primaire); font-weight: 600; font-size: 14px; }
-.vendeur__actions { justify-self: end; }
+.vendeur__actions { display: grid; justify-items: center; gap: 10px; }
+.vendeur__compteurs { display: flex; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.vendeur__compteurs li { display: grid; justify-items: center; min-width: 84px; padding: 10px 12px; border-radius: var(--rayon-md); background: var(--neutre-100, #f4f4f5); }
+.vendeur__compteurs strong { font: 800 22px/1.2 var(--font-titre); }
+.vendeur__compteurs span { color: var(--texte-tertiaire); font-size: 13px; }
+.vendeur__colonnes { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 24px; align-items: start; }
+.vendeur__annonces { display: grid; gap: 16px; }
+.vendeur__annonces h2 { margin: 0; }
+.vendeur__grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }
+.vendeur__info-bloc { display: flex; align-items: center; gap: 12px; padding: 20px; color: var(--texte-secondaire); }
+.vendeur__info-bloc p { margin: 0; }
+.vendeur__info-bloc .ui-icon { flex: none; color: var(--marque-primaire); }
 .vendeur__avis-bloc { display: grid; gap: 16px; padding: 24px; }
 .vendeur__avis-entete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .vendeur__avis-entete h2 { margin: 0; }
@@ -28,10 +39,19 @@
 .vendeur__vide p { margin: 0; max-width: 520px; color: var(--texte-secondaire); }
 .vendeur__vide-icone { display: grid; place-items: center; width: 88px; height: 88px; border-radius: var(--rayon-xl); background: var(--violet-50); color: var(--marque-primaire); }
 .vendeur__vide-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 8px; }
+@media (max-width: 1100px) {
+  .vendeur__carte { grid-template-columns: auto minmax(0, 1fr) 220px; }
+  .vendeur__compteurs { grid-column: 2 / -1; grid-row: 2; }
+  .vendeur__actions { grid-row: 1; grid-column: 3; }
+  .vendeur__colonnes { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 720px) {
   .vendeur__carte { grid-template-columns: auto minmax(0, 1fr); gap: 16px; padding: 20px; }
   .vendeur__carte .ui-avatar { width: 72px; height: 72px; font-size: 24px; }
-  .vendeur__actions { grid-column: 1 / -1; justify-self: start; }
+  .vendeur__compteurs { grid-column: 1 / -1; grid-row: auto; }
+  .vendeur__compteurs li { flex: 1; min-width: 0; }
+  .vendeur__actions { grid-column: 1 / -1; grid-row: auto; }
+  .vendeur__grille { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .vendeur__avis-tete { grid-template-columns: auto minmax(0, 1fr); }
   .vendeur__avis-tete .ui-stars { grid-column: 2; }
   .vendeur__vide-actions .ui-btn { width: 100%; }
