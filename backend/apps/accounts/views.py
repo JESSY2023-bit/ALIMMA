@@ -461,10 +461,13 @@ class ChangementMotDePasseView(APIView):
 
 
 class ProfilPublicView(APIView):
-    """Expose le profil public, sans donnée de contact ni privilège métier."""
+    """Expose le profil public, sans donnée de contact ni privilège métier.
+
+    La route reste publique ; si un jeton est fourni, il sert seulement à
+    savoir si le visiteur suit déjà ce vendeur (``est_suivi``).
+    """
 
     permission_classes = [AllowAny]
-    authentication_classes = []
     throttle_scope = "public"
 
     @extend_schema(
@@ -483,4 +486,6 @@ class ProfilPublicView(APIView):
             utilisateur = Utilisateur.objects.get(pk=id)
         except Utilisateur.DoesNotExist as exc:
             raise NotFound("Utilisateur introuvable.") from exc
-        return Response(ProfilPublicSerializer(utilisateur).data)
+        return Response(
+            ProfilPublicSerializer(utilisateur, context={"utilisateur": request.user}).data
+        )

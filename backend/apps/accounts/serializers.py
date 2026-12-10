@@ -55,7 +55,15 @@ class ProfilUtilisateurSerializer(serializers.ModelSerializer):
 
 
 class ProfilPublicSerializer(serializers.ModelSerializer):
-    """Représentation non sensible d'un vendeur visible par tous les visiteurs."""
+    """Représentation non sensible d'un vendeur visible par tous les visiteurs.
+
+    ``est_suivi`` vaut null pour un visiteur anonyme (le contexte ne porte
+    alors pas d'utilisateur connecté).
+    """
+
+    nb_annonces_actives = serializers.SerializerMethodField()
+    nb_abonnes = serializers.SerializerMethodField()
+    est_suivi = serializers.SerializerMethodField()
 
     class Meta:
         model = Utilisateur
@@ -66,8 +74,27 @@ class ProfilPublicSerializer(serializers.ModelSerializer):
             "note_moyenne",
             "nb_avis",
             "date_inscription",
+            "nb_annonces_actives",
+            "nb_abonnes",
+            "est_suivi",
         )
         read_only_fields = fields
+
+    def get_nb_annonces_actives(self, utilisateur) -> int:
+        from apps.catalogue.models import Annonce
+
+        return Annonce.objects.filter(
+            vendeur=utilisateur, statut=Annonce.Statut.ACTIVE
+        ).count()
+
+    def get_nb_abonnes(self, utilisateur) -> int:
+        return utilisateur.abonnes.count()
+
+    def get_est_suivi(self, utilisateur) -> bool | None:
+        visiteur = self.context.get("utilisateur")
+        if visiteur is None or not visiteur.is_authenticated:
+            return None
+        return utilisateur.abonnes.filter(suiveur=visiteur).exists()
 
 
 class ProfilUpdateSerializer(serializers.ModelSerializer):

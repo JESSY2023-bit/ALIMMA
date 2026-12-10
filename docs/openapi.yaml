@@ -97,6 +97,12 @@ components:
         note_moyenne: { type: number, format: float }
         nb_avis: { type: integer }
         date_inscription: { type: string, format: date-time }
+        nb_annonces_actives: { type: integer }
+        nb_abonnes: { type: integer }
+        est_suivi:
+          type: boolean
+          nullable: true
+          description: Le visiteur connecté suit-il ce vendeur ? null pour un visiteur anonyme.
 
     ProfilUpdateJsonRequest:
       type: object
@@ -1004,6 +1010,10 @@ paths:
         - name: type_vente
           in: query
           schema: { type: string, enum: [fixe, enchere] }
+        - name: vendeur_id
+          in: query
+          description: Annonces actives d'un seul vendeur (profil public).
+          schema: { type: integer }
       responses:
         '200':
           description: Liste paginée d'annonces
@@ -1668,17 +1678,23 @@ paths:
     post:
       tags: [Social]
       summary: Suivre un vendeur
+      description: Idempotent. Seulement un compte qui a un profil public (au moins une annonce), jamais soi-même.
       parameters:
         - { name: vendeur_id, in: path, required: true, schema: { type: integer } }
       responses:
-        '204': { description: Abonnement créé }
+        '204': { description: Abonnement créé (ou déjà existant) }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: Vendeur introuvable }
+        '422': { description: Impossible de se suivre soi-même }
     delete:
       tags: [Social]
       summary: Ne plus suivre un vendeur
+      description: Idempotent.
       parameters:
         - { name: vendeur_id, in: path, required: true, schema: { type: integer } }
       responses:
-        '204': { description: Abonnement supprimé }
+        '204': { description: Abonnement supprimé (ou inexistant) }
+        '401': { $ref: '#/components/responses/Unauthorized' }
 
   /v1/categories:
     get:
