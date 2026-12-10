@@ -71,6 +71,10 @@
 .av-form { display: grid; gap: 12px; margin-top: 12px; }
 .av-stars { display: flex; gap: 4px; }
 .av-stars button { padding: 2px; border: 0; background: none; color: var(--or-400); cursor: pointer; }
+.av-mot { min-height: 20px; margin: 0; color: var(--or-700, #8a5a00); font-weight: 700; }
+.av-label { font-weight: 600; }
+.av-label small, .av-compteur { color: var(--texte-tertiaire); font-weight: 400; }
+.av-compteur { margin-top: -6px; font-size: 13px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (max-width: 768px) { .lt-motifs { grid-template-columns: 1fr; } }
 

@@ -6,7 +6,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { Avatar, Breadcrumb, Button, Icon, Rating, Stars } from '../components/ui';
 import SignalerAnnonce from '../components/annonce/SignalerAnnonce';
-import { useAvisVendeur, useProfilPublic } from '../hooks/useProfilVendeur';
+import { useAvisProfil, useProfilPublic } from '../hooks/useProfilVendeur';
 import { formatDateShort } from '../utils/format';
 
 const moisAnnee = (date) => (date ? new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(new Date(date)) : '');
@@ -46,7 +46,7 @@ function Avis({ avis }) {
 export default function ProfilVendeur() {
   const { id } = useParams();
   const profil = useProfilPublic(id);
-  const avis = useAvisVendeur(id);
+  const avis = useAvisProfil(id);
 
   if (profil.isLoading) {
     return <div className="site-wrap vendeur"><div className="panel vendeur__carte"><div className="skeleton" style={{ height: 120 }} /></div></div>;

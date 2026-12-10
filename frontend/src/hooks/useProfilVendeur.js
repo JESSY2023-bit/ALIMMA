@@ -1,6 +1,7 @@
 // Profil public et avis d'un vendeur (D-015).
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { fetchAvisVendeur, fetchProfilPublic } from '../services/vendeurs';
+import { fetchProfilPublic } from '../services/vendeurs';
+import { avisVendeur } from '../services/social';
 
 export const useProfilPublic = (id) =>
   useQuery({
@@ -12,10 +13,10 @@ export const useProfilPublic = (id) =>
   });
 
 /** Avis page par page (« Voir plus d'avis » charge la suivante). */
-export const useAvisVendeur = (id) =>
+export const useAvisProfil = (id) =>
   useInfiniteQuery({
     queryKey: ['profil-public', id, 'avis'],
-    queryFn: ({ pageParam }) => fetchAvisVendeur(id, pageParam),
+    queryFn: ({ pageParam }) => avisVendeur(id, pageParam),
     initialPageParam: 1,
     getNextPageParam: (dernier, pages) => (dernier?.next ? pages.length + 1 : undefined),
     enabled: !!id,

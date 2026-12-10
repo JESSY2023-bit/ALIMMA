@@ -220,7 +220,7 @@ export default function CommandeDetail() {
               <Icon name="report" size={18} /> Signaler un problème
             </Link>
           )}
-          {!estVendeur && c.statut === 'terminee' && <AvisVendeur commandeId={c.id} />}
+          {!estVendeur && c.statut === 'terminee' && <AvisVendeur commandeId={c.id} vendeurId={c.vendeur_id} vendeurNom={article.vendeur_nom} />}
 
           <div className="tn-note tn-note--trust">
             <Icon name="verified_user" filled size={22} />
@@ -232,12 +232,16 @@ export default function CommandeDetail() {
   );
 }
 
+// Mot affiché sous les étoiles (maquette D-070).
+const MOTS_NOTE = ['', 'Très décevant', 'Décevant', 'Correct', 'Bien', 'Excellent'];
+const MAX_COMMENTAIRE = 500;
+
 /**
- * Avis sur le vendeur (B5) : une note de 1 à 5 et un commentaire facultatif,
+ * Avis sur le vendeur (D-070) : une note de 1 à 5 et un commentaire facultatif,
  * une seule fois, sur une commande terminée. Le 409 REVIEW_EXISTS signifie
- * qu'un avis a déjà été laissé : on l'indique simplement.
+ * qu'un avis a déjà été laissé : on l'indique simplement (l'API ne le dit pas avant).
  */
-function AvisVendeur({ commandeId }) {
+function AvisVendeur({ commandeId, vendeurId, vendeurNom }) {
   const laisser = useLaisserAvis();
   const [note, setNote] = useState(0);
   const [commentaire, setCommentaire] = useState('');
@@ -245,7 +249,12 @@ function AvisVendeur({ commandeId }) {
   const [erreur, setErreur] = useState('');
 
   if (fait) {
-    return <p className="tn-note tn-note--info"><Icon name="check_circle" size={20} /> <span>Merci, votre avis aide la communauté.</span></p>;
+    return (
+      <p className="tn-note tn-note--info">
+        <Icon name="check_circle" size={20} />
+        <span>Merci, votre avis aide la communauté. {vendeurId && <Link to={`/vendeurs/${vendeurId}`}>Voir le profil du vendeur</Link>}</span>
+      </p>
+    );
   }
 
   const envoyer = (e) => {
@@ -259,7 +268,7 @@ function AvisVendeur({ commandeId }) {
 
   return (
     <form className="tn-card av-form" id="noter" onSubmit={envoyer}>
-      <h2 className="tn-card__title">Notez le vendeur</h2>
+      <h2 className="tn-card__title">Notez votre achat{vendeurNom ? ` auprès ${/^[aeiouyhàâéèêîïôû]/i.test(vendeurNom) ? 'd’' : 'de '}${vendeurNom}` : ''}</h2>
       <div className="av-stars" role="radiogroup" aria-label="Note sur 5">
         {[1, 2, 3, 4, 5].map((n) => (
           <button key={n} type="button" role="radio" aria-checked={note === n} aria-label={`${n} sur 5`} onClick={() => setNote(n)}>
@@ -267,7 +276,10 @@ function AvisVendeur({ commandeId }) {
           </button>
         ))}
       </div>
-      <textarea rows={3} maxLength={500} value={commentaire} onChange={(e) => setCommentaire(e.target.value)} placeholder="Votre expérience (facultatif)" aria-label="Commentaire" />
+      <p className="av-mot" aria-live="polite">{MOTS_NOTE[note]}</p>
+      <label htmlFor="av-commentaire" className="av-label">Commentaire <small>(facultatif)</small></label>
+      <textarea id="av-commentaire" rows={3} maxLength={MAX_COMMENTAIRE} value={commentaire} onChange={(e) => setCommentaire(e.target.value)} placeholder="Ex. : livré en 2 jours, conforme à l’annonce." aria-describedby="av-compteur" />
+      <small id="av-compteur" className="av-compteur">{commentaire.length} / {MAX_COMMENTAIRE}</small>
       {erreur && <p className="tn-alert" role="alert">{erreur}</p>}
       <Button type="submit" loading={laisser.isPending}>Publier mon avis</Button>
     </form>

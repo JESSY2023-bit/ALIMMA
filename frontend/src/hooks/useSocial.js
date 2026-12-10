@@ -17,6 +17,8 @@ export const useLaisserAvis = () => {
     mutationFn: laisserAvis,
     onSuccess: (avis) => {
       qc.invalidateQueries({ queryKey: ['avis', String(avis?.vendeur_id)] });
+      // Profil public du vendeur (note moyenne et liste des avis, D-015).
+      qc.invalidateQueries({ queryKey: ['profil-public', String(avis?.vendeur_id)] });
       qc.invalidateQueries({ queryKey: ['commande'] });
     },
   });

@@ -3,9 +3,11 @@ import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
-vi.mock('../services/vendeurs', () => ({ fetchProfilPublic: vi.fn(), fetchAvisVendeur: vi.fn() }));
+vi.mock('../services/vendeurs', () => ({ fetchProfilPublic: vi.fn() }));
+vi.mock('../services/social', () => ({ avisVendeur: vi.fn() }));
 vi.mock('../components/annonce/SignalerAnnonce', () => ({ default: () => null }));
-import { fetchAvisVendeur, fetchProfilPublic } from '../services/vendeurs';
+import { fetchProfilPublic } from '../services/vendeurs';
+import { avisVendeur as fetchAvisVendeur } from '../services/social';
 import ProfilVendeur from './ProfilVendeur';
 
 const afficher = () => render(
