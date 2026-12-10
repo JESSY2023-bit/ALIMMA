@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import MainLayout from "./components/layout/MainLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import PublicOnlyRoute from "./components/PublicOnlyRoute";
+import RetourEnHaut from "./components/layout/RetourEnHaut";
 import { ToastProvider } from "./components/ui";
 import Home from "./pages/Home";
 import Register from "./pages/Register";
@@ -44,6 +45,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <ToastProvider>
+        <RetourEnHaut />
         <Suspense fallback={null}>
           <Routes>
             {/* AUTH (réservées aux non-connectés) */}
