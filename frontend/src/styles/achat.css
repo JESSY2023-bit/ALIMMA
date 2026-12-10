@@ -24,3 +24,90 @@
   .purchase { position: static; padding: 16px; }
   .tn-methods--2 { grid-template-columns: 1fr; }
 }
+
+/* Attente de paiement Mobile Money (D-055) */
+.py-main { display: flex; justify-content: center; padding: 40px 16px 64px; }
+.py-card { display: grid; justify-items: center; gap: 16px; width: 100%; max-width: 520px; padding: 32px; border: 1px solid var(--neutre-200); border-radius: var(--rayon-xl); background: var(--neutre-0); text-align: center; }
+.py-card h1 { margin: 0; font: 700 24px/30px var(--font-titre, var(--font-corps)); color: var(--texte-principal); }
+.py-card p { margin: 0; color: var(--texte-secondaire); }
+.py-card--ok { border-color: var(--vert-200, var(--neutre-200)); }
+.py-icon { display: grid; place-items: center; width: 80px; height: 80px; border-radius: 50%; }
+.py-icon--wait { background: var(--violet-50); color: var(--violet-700); }
+.py-icon--ok { background: var(--violet-700); color: var(--neutre-0); }
+.py-icon--ko { background: var(--or-50); color: var(--or-700); }
+.py-steps { display: grid; gap: 6px; margin: 0; padding: 0 0 0 20px; text-align: left; color: var(--texte-secondaire); }
+.py-timer { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; background: var(--violet-50); color: var(--violet-700) !important; }
+.py-timer--late { background: var(--or-50); color: var(--or-700) !important; }
+.py-resend { display: grid; gap: 12px; width: 100%; text-align: left; }
+.py-ops { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.py-op { min-height: 44px; border: 1px solid var(--neutre-200); border-radius: var(--rayon-md); background: var(--neutre-0); font: 600 14px/20px var(--font-corps); color: var(--texte-principal); cursor: pointer; }
+.py-op.is-selected { border: 2px solid var(--marque-primaire); background: var(--violet-50); }
+.py-op:focus-visible { outline: none; box-shadow: var(--anneau-focus); }
+.py-sim { display: grid; gap: 8px; width: 100%; padding: 12px; border: 1px dashed var(--or-400); border-radius: var(--rayon-md); background: var(--or-50); }
+.py-sim p { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; }
+.py-sim div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.py-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.py-link { color: var(--marque-primaire); font-weight: 600; }
+.py-fine { font-size: 13px; }
+.py-state { display: grid; justify-items: center; gap: 12px; padding: 48px; color: var(--texte-secondaire); }
+
+/* Litiges (D-119) et avis (B5) */
+.lt { display: grid; gap: 16px; }
+.lt-form { display: grid; gap: 12px; }
+.lt-motifs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 0; padding: 0; border: 0; }
+.lt-motifs legend { margin-bottom: 12px; }
+.lt-label { font: 600 14px/20px var(--font-corps); color: var(--texte-principal); }
+.lt-form textarea, .cd-motif textarea, .av-form textarea { width: 100%; padding: 12px; border: 1px solid var(--neutre-300, var(--neutre-200)); border-radius: var(--rayon-md); font: 400 15px/22px var(--font-corps); resize: vertical; }
+.lt-count { justify-self: end; color: var(--texte-tertiaire); }
+.lt-photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.lt-photos figure { position: relative; margin: 0; }
+.lt-photos img { width: 88px; height: 88px; object-fit: cover; border-radius: var(--rayon-md); }
+.lt-photos figure button { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .6); color: var(--neutre-0); cursor: pointer; }
+.lt-photos figcaption { font-size: 12px; color: var(--texte-tertiaire); text-align: center; }
+.lt-add { display: grid; place-items: center; align-content: center; gap: 4px; width: 88px; height: 88px; border: 1px dashed var(--violet-300); border-radius: var(--rayon-md); color: var(--marque-primaire); font-size: 13px; cursor: pointer; }
+.lt-texte { margin: 0; white-space: pre-line; color: var(--texte-principal); }
+.lt-signaler { width: 100%; margin-top: 12px; }
+.av-form { display: grid; gap: 12px; margin-top: 12px; }
+.av-stars { display: flex; gap: 4px; }
+.av-stars button { padding: 2px; border: 0; background: none; color: var(--or-400); cursor: pointer; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 768px) { .lt-motifs { grid-template-columns: 1fr; } }
+
+/* Mes ventes (D-110) */
+.mv-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.mv-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.mv-item { display: grid; grid-template-columns: 72px 1fr auto auto; align-items: center; gap: 16px; padding: 16px; }
+.mv-item > img { width: 72px; height: 72px; object-fit: cover; border-radius: var(--rayon-md); }
+.mv-body p { margin: 0; }
+.mv-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mv-titre { font-weight: 600; color: var(--texte-principal); }
+.mv-money { display: grid; text-align: right; }
+.mv-money strong { color: var(--violet-700); font-size: 18px; }
+.mv-money small { color: var(--texte-tertiaire); }
+.mv-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mv-refus { grid-column: 1 / -1; }
+
+/* Reversements (D-121) */
+.rv { display: grid; gap: 16px; }
+.rv-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.rv-kpi { display: grid; gap: 4px; padding: 16px; }
+.rv-kpi small { color: var(--texte-tertiaire); }
+.rv-kpi strong { font-size: 22px; color: var(--violet-700); }
+.rv-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
+.rv-table, .rv-compte { display: grid; gap: 12px; padding: 20px; }
+.rv-table table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.rv-table th { text-align: left; color: var(--texte-tertiaire); font-weight: 600; padding: 8px; border-bottom: 1px solid var(--neutre-200); }
+.rv-table td { padding: 10px 8px; border-bottom: 1px solid var(--neutre-100, var(--neutre-200)); }
+.rv-numero { display: flex; gap: 10px; margin: 0; }
+.rv-pages { display: flex; gap: 8px; }
+@media (max-width: 900px) {
+  .mv-item { grid-template-columns: 56px 1fr; }
+  .mv-money { text-align: left; }
+  .rv-layout, .rv-kpis { grid-template-columns: 1fr; }
+}
+
+/* Code de remise à 4 chiffres (D-121) */
+.cr-code { display: grid; justify-items: center; gap: 4px; margin-top: 12px; padding: 16px; border: 2px dashed var(--or-400); border-radius: var(--rayon-lg); background: var(--or-50); text-align: center; }
+.cr-code small { color: var(--texte-secondaire); }
+.cr-code strong { font: 700 36px/40px var(--font-corps); letter-spacing: .3em; color: var(--violet-700); }
+.cr-input { width: 140px; padding: 10px; border: 1px solid var(--neutre-300, var(--neutre-200)); border-radius: var(--rayon-md); font: 700 24px/28px var(--font-corps); letter-spacing: .3em; text-align: center; }

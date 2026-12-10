@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   accepterCommande, annulerCommande, confirmerReception, creerCommande,
-  expedierCommande, lireCommande, listerCommandes, refuserCommande,
+  expedierCommande, lireCommande, listerCommandes, refuserCommande, remettreCommande,
 } from '../services/commandeService';
 import { payerCommande, simulerPaiement, statutPaiement } from '../services/paiements';
 
@@ -44,6 +44,7 @@ const ACTIONS = {
   refuser: (id, { motif }) => refuserCommande({ id, motif }),
   annuler: (id) => annulerCommande(id),
   expedier: (id) => expedierCommande(id),
+  remettre: (id, { code_remise }) => remettreCommande({ id, code_remise }),
   'confirmer-reception': (id) => confirmerReception(id),
 };
 

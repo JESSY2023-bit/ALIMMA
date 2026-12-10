@@ -6,6 +6,8 @@ export const useAnnonceDetail = (id) => {
     queryKey: ['annonce', id],
     queryFn: () => fetchAnnonceById(id),
     enabled: !!id,
+    // Une annonce réservée ou vendue répond 404 aux tiers : inutile de réessayer.
+    retry: (n, err) => err?.response?.status !== 404 && n < 2,
   });
 };
 

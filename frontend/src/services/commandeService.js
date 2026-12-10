@@ -25,4 +25,6 @@ export const accepterCommande = (id) => api.post(`/commandes/${id}/accepter`).th
 export const refuserCommande = ({ id, motif }) => api.post(`/commandes/${id}/refuser`, { motif }).then(corps);
 export const annulerCommande = (id) => api.post(`/commandes/${id}/annuler`).then(corps);
 export const expedierCommande = (id) => api.post(`/commandes/${id}/expedier`).then(corps);
+/** Vendeur (ou livreur) : remise avec le code à 4 chiffres donné par l'acheteur → « livree ». */
+export const remettreCommande = ({ id, code_remise }) => api.post(`/commandes/${id}/remettre`, { code_remise }).then(corps);
 export const confirmerReception = (id) => api.post(`/commandes/${id}/confirmer-reception`).then(corps);

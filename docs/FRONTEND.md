@@ -136,6 +136,11 @@ Paiement, Récapitulatif) → écran d'attente Mobile Money
 `/commandes/:id/paiement`, ou suivi `/commandes/:id` pour le paiement à la
 livraison.
 
+**Démo locale** : `npm run dev -- --mode demo` lit `.env.demo.local`
+(non versionné) : `VITE_API_PROXY_TARGET` vers une copie du backend et
+`VITE_PAIEMENT_SIMULE=true` pour afficher les boutons « Succès / Échec /
+Expiration » de l'écran de paiement.
+
 **Images** : `vignette(annonce)` (`utils/image.js`) donne l'image de 400 px
 pour les listes et les cartes ; la galerie de la fiche utilise `images`
 (1 600 px max).
@@ -204,5 +209,6 @@ la durée courte de l'access token (30 min).
 
 | Date | Tâche | Résumé |
 |---|---|---|
+| 10/12/2026 | Lot 3 — paiement, suivi, vendeur, litiges | Écran d'attente Mobile Money (D-055) : suivi toutes les 5 s, compte à rebours, relance, simulation en démo ; suivi de commande avec code de remise (D-121) ; litige (D-119) et avis (B5) ; « Mes ventes » (D-110) et reversements avec compte Mobile Money ; une requête coupée ne déconnecte plus au démarrage ; aperçu de l'article mémorisé à l'achat. Testé dans le navigateur contre une copie locale du backend. |
 | 10/12/2026 | Lot 2 — couche API et achat direct | Un service et des hooks par domaine de l'API ; erreurs `{code, message, details}` ; session expirée par événement ; panier retiré, tunnel d'achat direct `/commander/:annonceId` branché sur `POST /commandes` puis `POST /commandes/{id}/paiement` ; « Mes commandes » et suivi branchés sur l'API ; statuts centralisés ; vignettes 400 px (B8). |
 | 10/12/2026 | Lot 1 — correctifs front1 | URL de l'API dans `VITE_API_URL` ; suppression du code mort commenté et d'un fichier contenant un mot de passe ; `console.log` exposant les saisies retirés ; ESLint sans erreur ; Vitest + Testing Library ; test de casse des imports ; page d'accueil par rôle centralisée (`config/roles.js`). |

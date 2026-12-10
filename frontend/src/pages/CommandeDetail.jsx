@@ -5,13 +5,15 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useActionCommande, useCommande } from '../hooks/useCommandes';
+import { useLaisserAvis } from '../hooks/useSocial';
 import { useAnnonceDetail } from '../hooks/useAnnonceDetail';
 import { useAuthContext } from '../hooks/useAuthContext';
 import { Button, Icon, Spinner, StatusBadge, useToast } from '../components/ui';
 import { formatFcfa, numeroCommande, MODE_PAIEMENT_COD } from '../utils/checkout';
 import { statutCommande, MODE_REMISE } from '../config/statuts';
-import { apiMessage, fieldError } from '../utils/apiErrors';
-import { vignette } from '../utils/image';
+import { apiCode, apiMessage, fieldError } from '../utils/apiErrors';
+import { fixImageUrl } from '../utils/image';
+import { articleCommande } from '../utils/apercuCommande';
 
 // Frise de suivi : position atteinte selon le statut renvoyé par l'API.
 const ETAPES = [
@@ -36,10 +38,13 @@ export default function CommandeDetail() {
   const { user } = useAuthContext();
   const [refusOuvert, setRefusOuvert] = useState(false);
   const [motif, setMotif] = useState('');
+  const [code, setCode] = useState('');
 
   // Suivi quasi temps réel : on relit la commande toutes les 30 s.
   const { data: c, isLoading, isError } = useCommande(id, { refetchInterval: 30_000 });
-  const { data: annonce } = useAnnonceDetail(c?.annonce_id);
+  // L'annonce n'est relue que si la commande ne fournit pas déjà le titre (avant D1).
+  const { data: annonceLue } = useAnnonceDetail(c && !c.annonce_titre ? c.annonce_id : null);
+  const article = articleCommande(c, annonceLue);
   const action = useActionCommande(id);
 
   if (isLoading) return <div className="site-wrap page cd-state"><Spinner /> Chargement de la commande…</div>;
@@ -65,7 +70,7 @@ export default function CommandeDetail() {
   const lancer = (nom, params = {}) =>
     action.mutate({ action: nom, ...params }, {
       onSuccess: () => { setRefusOuvert(false); setMotif(''); toast.success('Commande mise à jour.'); },
-      onError: (e) => toast.error(fieldError(e, 'motif') || apiMessage(e, 'Action impossible pour le moment.')),
+      onError: (e) => toast.error(fieldError(e, 'motif') || fieldError(e, 'code_remise') || apiMessage(e, 'Action impossible pour le moment.')),
     });
 
   return (
@@ -106,10 +111,10 @@ export default function CommandeDetail() {
         <div className="cd-col">
           <section className="tn-card" aria-label="Article">
             <div className="tn-sum__item">
-              <img src={vignette(annonce) || 'https://placehold.co/80x80?text=A'} alt="" />
+              <img src={fixImageUrl(article.vignette) || 'https://placehold.co/80x80?text=A'} alt="" />
               <div>
-                <strong>{annonce ? <Link to={`/annonces/${annonce.id}`}>{annonce.titre}</Link> : `Annonce n° ${c.annonce_id}`}</strong>
-                <small>{estVendeur ? 'Vous êtes le vendeur' : `Vendu par ${annonce?.vendeur_nom || 'un vendeur ALIMMA'}`}</small>
+                <strong>{annonceLue ? <Link to={`/annonces/${annonceLue.id}`}>{article.titre}</Link> : article.titre}</strong>
+                <small>{estVendeur ? 'Vous êtes le vendeur' : `Vendu par ${article.vendeur_nom || 'un vendeur ALIMMA'}`}</small>
               </div>
             </div>
           </section>
@@ -186,6 +191,21 @@ export default function CommandeDetail() {
               )}
             </div>
 
+            {/* Code de remise (D-121) : l'acheteur le donne au vendeur au moment de la remise. */}
+            {!estVendeur && c.code_remise && (
+              <div className="cr-code" aria-label="Code de remise">
+                <small>Code de remise à donner au vendeur, une fois l’article vérifié</small>
+                <strong>{c.code_remise}</strong>
+              </div>
+            )}
+            {estVendeur && ['acceptee', 'expediee'].includes(c.statut) && (
+              <form className="cd-motif" onSubmit={(e) => { e.preventDefault(); lancer('remettre', { code_remise: code }); }}>
+                <label htmlFor="cd-code">Code de remise donné par l’acheteur</label>
+                <input id="cd-code" className="cr-input" inputMode="numeric" autoComplete="one-time-code" maxLength={4} pattern="[0-9]{4}" required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} placeholder="0000" />
+                <div><Button type="submit" loading={action.isPending}>Valider la remise</Button></div>
+              </form>
+            )}
+
             {refusOuvert && (
               <form className="cd-motif" onSubmit={(e) => { e.preventDefault(); lancer('refuser', { motif }); }}>
                 <label htmlFor="cd-motif">Motif du refus (visible par l’acheteur)</label>
@@ -198,6 +218,13 @@ export default function CommandeDetail() {
             )}
           </section>
 
+          {!estVendeur && c.statut === 'livree' && (
+            <Link to={`/commandes/${c.id}/litige`} className="tn-btn-outline lt-signaler">
+              <Icon name="report" size={18} /> Signaler un problème
+            </Link>
+          )}
+          {!estVendeur && c.statut === 'terminee' && <AvisVendeur commandeId={c.id} />}
+
           <div className="tn-note tn-note--trust">
             <Icon name="verified_user" filled size={22} />
             <div><strong>Vérifiez avant de confirmer</strong><p>Examinez l’article à la remise. En cas de souci, ne confirmez pas et ouvrez un litige sous 72 h.</p></div>
@@ -205,5 +232,47 @@ export default function CommandeDetail() {
         </aside>
       </div>
     </div>
+  );
+}
+
+/**
+ * Avis sur le vendeur (B5) : une note de 1 à 5 et un commentaire facultatif,
+ * une seule fois, sur une commande terminée. Le 409 REVIEW_EXISTS signifie
+ * qu'un avis a déjà été laissé : on l'indique simplement.
+ */
+function AvisVendeur({ commandeId }) {
+  const laisser = useLaisserAvis();
+  const [note, setNote] = useState(0);
+  const [commentaire, setCommentaire] = useState('');
+  const [fait, setFait] = useState(false);
+  const [erreur, setErreur] = useState('');
+
+  if (fait) {
+    return <p className="tn-note tn-note--info"><Icon name="check_circle" size={20} /> <span>Merci, votre avis aide la communauté.</span></p>;
+  }
+
+  const envoyer = (e) => {
+    e.preventDefault();
+    if (!note) { setErreur('Choisissez une note de 1 à 5.'); return; }
+    laisser.mutate({ commande_id: commandeId, note, commentaire: commentaire.trim() }, {
+      onSuccess: () => setFait(true),
+      onError: (err) => (apiCode(err) === 'REVIEW_EXISTS' ? setFait(true) : setErreur(apiMessage(err, 'Avis impossible.'))),
+    });
+  };
+
+  return (
+    <form className="tn-card av-form" id="noter" onSubmit={envoyer}>
+      <h2 className="tn-card__title">Notez le vendeur</h2>
+      <div className="av-stars" role="radiogroup" aria-label="Note sur 5">
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button key={n} type="button" role="radio" aria-checked={note === n} aria-label={`${n} sur 5`} onClick={() => setNote(n)}>
+            <Icon name="star" filled={n <= note} size={28} />
+          </button>
+        ))}
+      </div>
+      <textarea rows={3} maxLength={500} value={commentaire} onChange={(e) => setCommentaire(e.target.value)} placeholder="Votre expérience (facultatif)" aria-label="Commentaire" />
+      {erreur && <p className="tn-alert" role="alert">{erreur}</p>}
+      <Button type="submit" loading={laisser.isPending}>Publier mon avis</Button>
+    </form>
   );
 }

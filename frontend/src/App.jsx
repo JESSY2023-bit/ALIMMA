@@ -17,7 +17,12 @@ import SearchMap from "./pages/SearchMap";
 import SearchResults from "./pages/SearchResults";
 import MesCommandes from "./pages/MesCommandes";
 import CommandeDetail from "./pages/CommandeDetail";
+import OuvrirLitige from "./pages/OuvrirLitige";
+import LitigeDetail from "./pages/LitigeDetail";
+import MesVentes from "./pages/MesVentes";
+import Reversements from "./pages/Reversements";
 import Checkout from "./pages/Checkout";
+import PaiementCommande from "./pages/PaiementCommande";
 
 import NotFound from "./pages/NotFound";
 
@@ -64,6 +69,7 @@ export default function App() {
             {/* TUNNEL D'ACHAT DIRECT (D-051) — une commande = une annonce ; en-tête épuré, sans navbar ni footer */}
             <Route element={<ProtectedRoute />}>
               <Route path="/commander/:annonceId" element={<Checkout />} />
+              <Route path="/commandes/:id/paiement" element={<PaiementCommande />} />
             </Route>
 
             {/* LAYOUT COMMUN (navbar + footer) */}
@@ -88,6 +94,12 @@ export default function App() {
                 {/* Commandes (pas de panier au MVP : achat direct) */}
                 <Route path="/mes-commandes" element={<MesCommandes />} />
                 <Route path="/commandes/:id" element={<CommandeDetail />} />
+                <Route path="/commandes/:id/litige" element={<OuvrirLitige />} />
+                <Route path="/litiges/:id" element={<LitigeDetail />} />
+
+                {/* Espace vendeur (tout utilisateur peut vendre) */}
+                <Route path="/mes-ventes" element={<MesVentes />} />
+                <Route path="/reversements" element={<Reversements />} />
               </Route>
 
               {/* Vendeur uniquement (si tu as un dashboard dédié plus tard) */}

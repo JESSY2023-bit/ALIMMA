@@ -32,7 +32,11 @@ export function apiMessage(error, fallback) {
 export const apiCode = (error) => (error?.response ? apiError(error).code : null);
 
 /** Premier message d'erreur d'un champ donné (422), ou undefined. */
-export const fieldError = (error, field) => apiError(error).details[field]?.[0];
+export const fieldError = (error, field) => {
+  const v = apiError(error).details[field];
+  // Le backend envoie une liste de messages ; on accepte aussi une simple chaîne.
+  return Array.isArray(v) ? v[0] : v || undefined;
+};
 
 /**
  * Erreurs 422 : chaque erreur de champ s'affiche sous le champ concerné du

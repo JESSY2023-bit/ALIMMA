@@ -18,7 +18,8 @@ import { payerCommande } from '../services/paiements';
 import { numeroPaiementSchema, remiseSchema } from '../schemas/checkoutSchema';
 import { Button, Icon, Input, Logo } from '../components/ui';
 import { raisonBlocageAchat } from '../utils/achat';
-import { fixImageUrl } from '../utils/image';
+import { fixImageUrl, vignette } from '../utils/image';
+import { memoriserApercu } from '../utils/apercuCommande';
 import { apiCode, apiMessage, fieldError } from '../utils/apiErrors';
 import {
   MODE_PAIEMENT_COD, MODE_PAIEMENT_MOMO, formatFcfa, loadAdresse, loadPromo, saveAdresse, savePromo,
@@ -131,6 +132,7 @@ export default function Checkout() {
       return;
     }
     savePromo('');
+    memoriserApercu(commande.id, annonce, vignette(annonce));
 
     if (!estMomo) {
       navigate(`/commandes/${commande.id}?confirmation=1`, { replace: true });

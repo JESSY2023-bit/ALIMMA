@@ -8,17 +8,17 @@ contre le contrat prévu quand celui-ci est écrit.
 
 Mis à jour le 10/12/2026 (backend jusqu'à B8, commit 877dc34).
 
-## Bloquant pour le parcours complet
+## Résolus
 
-| Écart | Effet côté front | Proposition |
-|---|---|---|
-| Aucune route ne fait passer une commande à `livree`. La machine à états l'autorise (vendeur, livreur), mais seules accepter, refuser, annuler, expedier et confirmer-reception sont exposées. La maquette D-121 prévoit un **code de remise à 4 chiffres**. | Sans `livree`, impossible de confirmer la réception, d'ouvrir un litige ni de déclencher le reversement. Le front n'affiche pas de bouton « Remettre ». | `POST /v1/commandes/{id}/remettre {code}` (vendeur) → `livree` ; `code_remise` visible par l'acheteur seul dans `GET /v1/commandes/{id}`. |
+| Écart | Résolution |
+|---|---|
+| Aucune route ne faisait passer une commande à `livree` (code de remise D-121). | Backend 6b664a5 : `POST /v1/commandes/{id}/remettre {code_remise}` ; `code_remise` visible par l'acheteur seul. Branché dans le suivi de commande. |
 
 ## Non bloquants
 
 | Sujet | Maquette | Situation | Ce que fait le front |
 |---|---|---|---|
-| Titre et vignette dans une commande | D-053, D-110 | `Commande` ne renvoie que `annonce_id`. | Un `GET /annonces/{id}` par ligne (mis en cache). Proposition : ajouter `annonce_titre` et `annonce_vignette` à la commande. |
+| Titre et vignette dans une commande | D-053, D-110 | `Commande` ne renvoie que `annonce_id`, et une annonce réservée répond 404 à l'acheteur. Prévu en D1 : `annonce_titre`, `annonce_vignette`, `vendeur_nom`. | Champs D1 lus en priorité ; en attendant, aperçu mémorisé à l'achat (`utils/apercuCommande.js`). |
 | Frais de livraison avant commande | D-051 | Paramètre du site, sans route publique. | Le tunnel affiche « calculés à la commande » ; le vrai montant apparaît dans le suivi. |
 | Acompte du paiement à la livraison | D-051 | Pas d'acompte côté backend. | Le paiement à la livraison est intégral, en espèces. |
 | Catégories publiques | D-026 | Lues via `GET /v1/admin/categories` (déclarée publique). | Utilisée telle quelle. |

@@ -23,7 +23,9 @@ export function AuthProvider({ children }) {
     let annule = false;
     monProfil()
       .then((profil) => { if (!annule) setUser(profil); })
-      .catch(() => { if (!annule) clearTokens(); })
+      // Seul un refus explicite (401) met fin à la session. Une requête coupée
+      // (rechargement de page, réseau instable) ne doit pas déconnecter.
+      .catch((err) => { if (!annule && err?.response?.status === 401) clearTokens(); })
       .finally(() => { if (!annule) setIsLoading(false); });
     return () => { annule = true; };
   }, []);

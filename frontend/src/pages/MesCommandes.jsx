@@ -1,16 +1,15 @@
 // src/pages/MesCommandes.jsx — Historique des achats (D-053) : onglets par état,
 // recherche par numéro, accès au suivi. Données : GET /v1/commandes?role=acheteur.
 //
-// L'API ne renvoie que `annonce_id` dans une commande : le titre et la vignette
-// sont lus via GET /annonces/{id} (mis en cache par TanStack Query). Écart noté
-// dans docs/FRONTEND_ECARTS.md (inclure titre et vignette dans la commande).
+// Titre, vignette et vendeur viennent de la commande (D1) ; voir articleCommande().
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCommandes } from '../hooks/useCommandes';
 import { useAnnonceDetail } from '../hooks/useAnnonceDetail';
 import { Icon, StatusBadge } from '../components/ui';
 import { formatFcfa, numeroCommande, MODE_PAIEMENT_COD } from '../utils/checkout';
-import { vignette } from '../utils/image';
+import { fixImageUrl } from '../utils/image';
+import { articleCommande } from '../utils/apercuCommande';
 
 // Regroupement des statuts de l'API en onglets lisibles.
 const ONGLETS = [
@@ -27,19 +26,20 @@ const libellePaiement = (c) => {
 };
 
 /** Cellule article : titre et vignette lus depuis l'annonce. */
-function Article({ annonceId }) {
-  const { data: annonce } = useAnnonceDetail(annonceId);
-  const titre = annonce?.titre || `Annonce n° ${annonceId}`;
+function Article({ commande }) {
+  // L'annonce n'est relue que si l'API ne fournit pas déjà le titre (avant D1).
+  const { data: lue } = useAnnonceDetail(commande.annonce_titre ? null : commande.annonce_id);
+  const { titre, vignette, vendeur_nom } = articleCommande(commande, lue);
   return (
     <div className="commande-row__article">
       <img
-        src={vignette(annonce) || 'https://placehold.co/64x52?text=ALIMMA'}
+        src={fixImageUrl(vignette) || 'https://placehold.co/64x52?text=ALIMMA'}
         alt=""
         className="commande-row__thumb"
         onError={(e) => { e.currentTarget.src = 'https://placehold.co/64x52?text=ALIMMA'; }}
       />
       <span className="commande-row__article-name">{titre}</span>
-      <span className="t-legende commande-row__seller">{annonce?.vendeur_nom}</span>
+      <span className="t-legende commande-row__seller">{vendeur_nom}</span>
     </div>
   );
 }
@@ -119,7 +119,7 @@ export default function MesCommandes() {
                   <p className="commande-row__num">{numeroCommande(c)}</p>
                   <p className="t-legende commande-row__date">{c.created_at ? new Date(c.created_at).toLocaleDateString('fr-FR') : '—'}</p>
                 </div>
-                <Article annonceId={c.annonce_id} />
+                <Article commande={c} />
                 <div className="t-petit" data-label="Remise">{c.mode_remise === 'livraison_vendeur' ? 'Livraison' : 'Main propre'} · {c.quartier || c.ville}</div>
                 <div className="commande-row__total" data-label="Total">{formatFcfa(c.montant_total)}</div>
                 <div className="t-petit commande-row__payment" data-label="Paiement">{libellePaiement(c)}</div>
