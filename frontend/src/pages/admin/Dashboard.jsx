@@ -5,7 +5,7 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Badge, Icon, Panel } from "../../components/ui";
-import { DataState, PageHeader, SegmentedControl, StatCard } from "../../components/admin";
+import { BarChart, DataState, PageHeader, SegmentedControl, StatCard } from "../../components/admin";
 import { useAdminDashboard } from "../../hooks/useAdmin";
 import { STATUT_COMMANDE } from "../../config/statuts";
 import { plusDays, toInputDate } from "../../utils/adminUtils";
@@ -20,6 +20,8 @@ const PERIODES = [
 ];
 
 const fcfa = (n) => `${formatNumber(n)} FCFA`;
+// « 2026-12-10 » → « 10 déc. » (date locale, sans décalage de fuseau).
+const jourCourt = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 
 export default function Dashboard() {
   const [periodeId, setPeriodeId] = useState("30j");
@@ -83,6 +85,7 @@ function Activite({ s, texte }) {
         <h2 className="t-h3">Commandes</h2>
         <p className="adm-muted">{texte} · {formatNumber(s.nb_commandes)} commande{s.nb_commandes > 1 ? "s" : ""}</p>
       </div>
+      <Courbe serie={s.serie_commandes} />
       {statuts.length === 0 ? (
         <p className="adm-muted">Aucune commande sur la période.</p>
       ) : (
@@ -110,6 +113,23 @@ function Activite({ s, texte }) {
         <div><dt>Litiges sur la période</dt><dd>{formatNumber(s.nb_litiges)} · {String(Math.round((s.taux_litiges ?? 0) * 1000) / 10).replace(".", ",")} % des remises</dd></div>
       </dl>
     </Panel>
+  );
+}
+
+// Courbe des commandes par jour (D-020) : la période choisie, ou les 30 derniers jours ;
+// le serveur s'arrête à 92 jours (les plus récents), d'où la mention sur 12 mois et « Tout ».
+function Courbe({ serie }) {
+  if (!serie?.length) return null;
+  const data = serie.map((p) => ({ label: jourCourt(p.jour), value: p.commandes }));
+  const total = data.reduce((n, d) => n + d.value, 0);
+  const record = data.reduce((m, d) => (d.value > m.value ? d : m), data[0]);
+  const resume = `${formatNumber(total)} commande${total > 1 ? "s" : ""} du ${data[0].label} au ${data[data.length - 1].label}`
+    + (total ? `, au plus ${formatNumber(record.value)} le ${record.label}` : "");
+  return (
+    <div className="adm-courbe">
+      <p className="adm-muted adm-small">Commandes par jour · {data.length} derniers jours</p>
+      <BarChart data={data} className="adm-chart--compact" ariaLabel={`Commandes par jour : ${resume}`} />
+    </div>
   );
 }
 

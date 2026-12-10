@@ -74,3 +74,12 @@ export const togglePauseAnnonce = async (id) => {
   const { data } = await api.post(`/annonces/${id}/pause`, {});
   return data;
 };
+/**
+ * GET /v1/annonces/{id}/contact → { vendeur_nom, telephone, whatsapp_url } (D-032).
+ * Le numéro n'est jamais dans l'annonce : on ne l'appelle qu'au clic sur « Contacter ».
+ * 401 non connecté · 403 téléphone non vérifié · 404 plus en vente · 429 plus de 30 demandes par jour.
+ */
+export const fetchContactVendeur = async (id) => {
+  const { data } = await api.get(`/annonces/${id}/contact`);
+  return data;
+};

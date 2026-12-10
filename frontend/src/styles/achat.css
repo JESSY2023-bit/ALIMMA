@@ -232,3 +232,14 @@
 .annonce-indispo p { margin: 0; color: var(--texte-secondaire); }
 .annonce-indispo__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 12px; }
 @media (max-width: 480px) { .annonce-indispo { padding-block: 40px; } .annonce-indispo__actions .ui-btn { width: 100%; } }
+
+/* ---------- Contacter le vendeur (fiche annonce) ---------- */
+.contact-vendeur { display: grid; gap: 8px; }
+.contact-vendeur__erreur { margin: 0; color: var(--etat-erreur); }
+.contact-vendeur--ouvert { padding: 14px; border-radius: var(--rayon-md); background: var(--violet-50); }
+.contact-vendeur__qui { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 0; }
+.contact-vendeur__qui span { font-weight: 600; font-variant-numeric: tabular-nums; }
+.contact-vendeur__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.contact-vendeur__wa { --bg: #1f8f4e; --bg-hover: #187640; --bg-active: #125c32; --fg: #fff; }
+.contact-vendeur p.muted { margin: 0; }
+@media (max-width: 340px) { .contact-vendeur__actions { grid-template-columns: minmax(0, 1fr); } }

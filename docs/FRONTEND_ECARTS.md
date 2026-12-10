@@ -6,7 +6,7 @@ route réelle du backend (`docs/openapi.yaml`, branche `backend-update`).
 Règle : le front n'invente aucune route. Il affiche un état neutre, ou il code
 contre le contrat prévu quand celui-ci est écrit.
 
-Mis à jour le 10/12/2026 (backend jusqu'au message « Ce code existe déjà. », commit cf8d677).
+Mis à jour le 10/12/2026 (backend jusqu'aux écarts front, commit 5e1fb43).
 
 ## Résolus
 
@@ -22,17 +22,21 @@ Mis à jour le 10/12/2026 (backend jusqu'au message « Ce code existe déjà. »
 | Remboursements et reversements à 0 au tableau de bord. | Montants confirmés par la tâche planifiée `suivre_sequestre` : la démo locale doit lancer `worker` et `scheduler`. a513f8a ajoute `rembourse_en_attente_fcfa` et `reverse_en_attente_fcfa`, affichés à côté. |
 | Liste des utilisateurs limitée à 20 (D-021). | `GET /v1/admin/utilisateurs` est paginé (`page`, `next`) : le back-office lit toutes les pages, jusqu'à 1 000 comptes (au-delà, passer à une pagination côté serveur). |
 | Code promo en double : message Django par défaut. | cf8d677 : 422 `details.code = ["Ce code existe déjà."]`, sans tenir compte de la casse ; affiché sous le champ « Code ». |
+| Catégories publiques (D-026). | 5e1fb43 : `GET /v1/categories`, sans connexion ; le site public ne passe plus par la route admin. |
+| Contact vendeur (D-032). | 5e1fb43 : `GET /v1/annonces/{id}/contact` → `{vendeur_nom, telephone, whatsapp_url}`, appelée seulement au clic sur « Contacter le vendeur » (401 → connexion, 403/404/429 expliqués). Masqué pour le vendeur de l'annonce. |
+| Courbe des commandes (D-020). | 5e1fb43 : `serie_commandes` dans `GET /v1/admin/statistiques` (un point par jour, 92 jours au plus) ; histogramme au tableau de bord. |
 | Compte suspendu (D-069). | D1 : 403 `ACCOUNT_SUSPENDED` quand le mot de passe est juste ; message dédié sur la page de connexion. |
+
+## Reportés après le financement
+
+Acompte, vérification vendeur (KYC), preuve d'achat, consentement CGU horodaté, TVA : décision du 10/12/2026, ne pas y toucher avant le financement.
 
 ## Non bloquants
 
 | Sujet | Maquette | Situation | Ce que fait le front |
 |---|---|---|---|
 | Acompte du paiement à la livraison | D-051 | Pas d'acompte côté backend. | Le paiement à la livraison est intégral, en espèces. |
-| Catégories publiques | D-026 | Lues via `GET /v1/admin/categories` (déclarée publique). | Utilisée telle quelle. |
-| Contact vendeur (téléphone, WhatsApp) | D-032 | Non exposé. | Pas de bouton de contact. |
 | Vérification vendeur (KYC) | D-120 | Pas de route. | Badge « vérifié » non affiché. |
 | Preuve d'achat | D-122 | Pas de route. | Non affichée. |
 | Consentement CGU horodaté | D-123 | Pas de route. | Simple lien vers les CGU dans le tunnel. |
 | TVA | — | Hors MVP. | Non affichée. |
-| Courbe des commandes dans le temps | D-020 | Les statistiques sont des totaux par période, sans série jour par jour. | Répartition des commandes par statut à la place de la courbe. |

@@ -8,6 +8,7 @@ import { formatFcfa } from '../../utils/checkout';
 import { timeAgo } from '../../utils/format';
 import { raisonBlocageAchat } from '../../utils/achat';
 import BoutonFavori from './BoutonFavori';
+import ContactVendeur from './ContactVendeur';
 
 export default function PurchasePanel({ annonce }) {
   const navigate = useNavigate();
@@ -52,6 +53,8 @@ export default function PurchasePanel({ annonce }) {
         <Icon name="verified_user" /> Acheter en sécurité
       </Button>
       {blocage && <p className="t-petit purchase__blocage" role="note">{blocage}</p>}
+      {/* Contact seulement si l'annonce est en vente (sinon l'API répond 404). */}
+      {!annonce.statut || annonce.statut === 'active' ? <ContactVendeur annonce={annonce} /> : null}
 
       <div className="purchase__protect">
         <Icon name="verified_user" filled />
