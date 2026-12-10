@@ -412,6 +412,17 @@ SMS_API_URL = os.environ.get("SMS_API_URL", "")
 SMS_API_KEY = os.environ.get("SMS_API_KEY", "")
 SMS_SENDER = os.environ.get("SMS_SENDER", "ALIMMA")
 SMS_COST_FCFA = int(os.environ.get("SMS_COST_FCFA", "0"))
+# Code OTP fixe pour les démos et les tests manuels (ex. « 000000 »). Il ne
+# s'applique que si les SMS sont simulés (SMS_PROVIDER=console), sinon le
+# démarrage est refusé : un vrai SMS ne doit jamais partir avec un code connu.
+OTP_CODE_DEMO = os.environ.get("OTP_CODE_DEMO", "").strip()
+if OTP_CODE_DEMO:
+    if not (len(OTP_CODE_DEMO) == 6 and OTP_CODE_DEMO.isdigit()):
+        raise RuntimeError("OTP_CODE_DEMO doit contenir exactement 6 chiffres.")
+    if SMS_PROVIDER != "console":
+        raise RuntimeError(
+            "OTP_CODE_DEMO est interdit quand les SMS sont réels (SMS_PROVIDER=http)."
+        )
 
 # --- Paiement Mobile Money (B1) ---
 # Passerelle utilisée pour encaisser : « simulee » (aucun appel réseau, pour le
@@ -423,6 +434,9 @@ PAIEMENT_EXPIRATION_MINUTES = int(os.environ.get("PAIEMENT_EXPIRATION_MINUTES", 
 # La route /v1/dev/paiements/{ref}/simuler n'existe qu'en développement : la
 # production force cette valeur à False dans prod.py.
 PAIEMENT_SIMULATION_ACTIVE = False
+# Vrai seulement avec config.settings.demo (démo hébergée, tout simulé). Le
+# front l'utilise pour afficher un bandeau « Démo ».
+MODE_DEMO = False
 # Clés Notch Pay : la clé publique sert à encaisser, la clé privée aux
 # opérations sensibles (reversements, remboursements), et la clé de hachage
 # (« Hash Key » du webhook) à vérifier que les webhooks viennent bien de Notch Pay.

@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.serializers import ErreurSerializer
 from apps.accounts.permissions import TelephoneVerifie
+from apps.accounts.services import code_demo
 from apps.catalogue.models import Annonce
 
 from .serializers import (
@@ -367,5 +368,10 @@ class ParametresPublicsView(APIView):
                 "delai_reponse_vendeur_heures": 24,
                 "delai_confirmation_heures": settings.SEQUESTRE_DELAI_CONFIRMATION_HEURES,
                 "delai_reponse_litige_heures": settings.LITIGE_DELAI_REPONSE_HEURES,
+                # Mode démo seulement (SMS simulés) : le front l'affiche sous
+                # la saisie du code. null dès que les SMS sont réels.
+                "otp_code_demo": code_demo(),
+                # Démo hébergée : paiements et SMS simulés (bandeau côté front).
+                "mode_demo": settings.MODE_DEMO,
             }
         )

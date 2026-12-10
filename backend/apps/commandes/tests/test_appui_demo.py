@@ -50,3 +50,27 @@ def test_parametres_publics_sans_connexion():
     assert corps["frais_livraison_fcfa"] == 1500
     assert corps["delai_confirmation_heures"] == 72
     assert corps["delai_reponse_litige_heures"] == 48
+    assert corps["mode_demo"] is False
+
+
+@pytest.mark.django_db
+def test_code_otp_demo_seulement_avec_sms_simules(settings):
+    """OTP_CODE_DEMO : code fixe et exposé en démo, ignoré avec de vrais SMS."""
+    from apps.accounts.models import Utilisateur
+    from apps.accounts.services import OtpService
+
+    utilisateur = Utilisateur.objects.create_user(
+        nom="Démo OTP", telephone="+237670000995", password="mot-de-passe-solide"
+    )
+    assert APIClient().get(reverse("parametres-publics")).json()["otp_code_demo"] is None
+
+    settings.OTP_CODE_DEMO = "000000"
+    settings.SMS_PROVIDER = "console"
+    OtpService.envoyer(utilisateur, OtpService.INSCRIPTION)
+    assert OtpService.verifier(utilisateur.telephone, "000000", OtpService.INSCRIPTION)
+    corps = APIClient().get(reverse("parametres-publics")).json()
+    assert corps["otp_code_demo"] == "000000"
+
+    # Double contrôle : même si le réglage traîne, de vrais SMS l'ignorent.
+    settings.SMS_PROVIDER = "http"
+    assert APIClient().get(reverse("parametres-publics")).json()["otp_code_demo"] is None

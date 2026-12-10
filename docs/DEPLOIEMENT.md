@@ -457,6 +457,12 @@ docker compose --env-file infra/.env -f infra/docker-compose.yml up -d --build
 docker compose --env-file infra/.env -f infra/docker-compose.yml logs -f worker
 ```
 
+**Code OTP de démonstration.** `OTP_CODE_DEMO=000000` (6 chiffres) remplace
+le code aléatoire de tous les SMS de code (inscription, mot de passe oublié,
+compte de reversement) et est renvoyé par `GET /v1/parametres/publics`
+(`otp_code_demo`). Il n'est accepté qu'avec `SMS_PROVIDER=console` : avec des
+SMS réels, ou avec les paramètres de production, le backend refuse de démarrer.
+
 Par défaut, `SMS_PROVIDER=console` écrit un événement de simulation dans les
 logs du worker : aucun SMS n'est facturé. Pour un agrégateur local, configurez
 les secrets uniquement dans Render ou dans `backend/.env` non versionné :
@@ -494,6 +500,29 @@ python manage.py planifier_echeances && python manage.py rqscheduler
 Les deux services doivent recevoir les mêmes variables `POSTGRES_*`,
 `REDIS_URL`/`RQ_REDIS_URL`, `DJANGO_SETTINGS_MODULE=config.settings.prod` et
 les secrets SMS/e-mail nécessaires.
+
+## Démo hébergée (tout simulé)
+
+Pour présenter ALIMMA ou faire une recette en ligne sans argent ni SMS réels,
+déployez avec `DJANGO_SETTINGS_MODULE=config.settings.demo` (backend, worker et
+scheduler). La sécurité est celle de la production (`config/settings/deploye.py` :
+HTTPS, HSTS, clé secrète ≥ 32 caractères, CORS explicite), mais :
+
+- les paiements passent par la passerelle simulée et se confirment avec
+  `POST /v1/dev/paiements/{ref}/simuler` ;
+- aucun SMS ne part (`SMS_PROVIDER=console`) ; avec `OTP_CODE_DEMO=000000`,
+  tous les codes (inscription, mot de passe oublié, compte de reversement)
+  valent `000000`, et `GET /v1/parametres/publics` renvoie `otp_code_demo` et
+  `mode_demo: true` pour que le front affiche un bandeau « Démo » ;
+- `python manage.py peupler_demo` remplit la base.
+- les photos utilisent le stockage objet comme en production (`MEDIA_BACKEND=s3`,
+  bucket dédié à la démo) : sans DEBUG, Django ne sert pas les fichiers locaux.
+
+Le démarrage est **refusé** si `PAIEMENT_PASSERELLE` n'est pas `simulee` ou si
+`SMS_PROVIDER` n'est pas `console` : une démo ne peut ni encaisser ni écrire à
+de vraies personnes. À l'inverse, `config.settings.prod` refuse la passerelle
+simulée et `OTP_CODE_DEMO`. Utilisez une base et un Redis **séparés** de la
+production.
 
 ## Paiement Mobile Money (Notch Pay)
 

@@ -1214,6 +1214,11 @@ paths:
                   delai_reponse_vendeur_heures: { type: integer }
                   delai_confirmation_heures: { type: integer }
                   delai_reponse_litige_heures: { type: integer }
+                  otp_code_demo:
+                    type: string
+                    nullable: true
+                    description: Code OTP fixe en mode démo (SMS simulés), sinon null.
+                  mode_demo: { type: boolean, description: "Vrai sur la démo hébergée (paiements et SMS simulés)." }
 
   /v1/panier:
     get:

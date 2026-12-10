@@ -2,10 +2,22 @@
 import hashlib
 import secrets
 
+from django.conf import settings
 from django.core.cache import cache
 
 from config.network import ip_client
 from apps.notifications.services import notifier
+
+
+def code_demo():
+    """Code OTP fixe des démos, ou None (SMS réels, ou réglage absent).
+
+    Double contrôle : les settings refusent déjà de démarrer avec un code fixe
+    et des SMS réels, mais on revérifie ici au moment de générer le code.
+    """
+    if settings.OTP_CODE_DEMO and settings.SMS_PROVIDER == "console":
+        return settings.OTP_CODE_DEMO
+    return None
 
 
 class OtpService:
@@ -31,7 +43,7 @@ class OtpService:
     @classmethod
     def envoyer(cls, utilisateur, objectif):
         """Génère un code à six chiffres et mémorise uniquement son empreinte."""
-        code = f"{secrets.randbelow(1_000_000):06d}"
+        code = code_demo() or f"{secrets.randbelow(1_000_000):06d}"
         cache.set(
             cls._cle(utilisateur.telephone, objectif),
             {"hash": cls._empreinte(code), "essais": 0},

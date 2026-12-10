@@ -543,6 +543,7 @@ Ce qui est en place, et ce qu'il ne faut pas casser :
 
 | Date | Tâche | Résumé |
 |---|---|---|
+| 10/12/2026 | Code OTP de démo et démo hébergée | `OTP_CODE_DEMO` : code fixe quand les SMS sont simulés, exposé dans `parametres/publics` avec `mode_demo`. Nouveau `config.settings.demo` : sécurité de la production (socle `deploye.py`) avec paiements et SMS simulés ; démarrage refusé avec un fournisseur réel. La production refuse toujours la simulation et le code fixe. |
 | 10/12/2026 | D4 (appui démo) | Commande `peupler_demo` : comptes, annonces avec photos, commandes à chaque étape, avis, litige et signalement, créés par les vrais services ; refusée hors passerelle simulée. |
 | 10/12/2026 | D3 (appui démo) | Favoris : `GET/POST favoris`, `DELETE favoris/{annonce_id}` (table `favoris`, unique par compte et annonce). |
 | 10/12/2026 | D2 (appui démo) | Pilotage admin : statistiques par période, paramètres du site modifiables et tracés, journal de modération global et par modérateur. |
