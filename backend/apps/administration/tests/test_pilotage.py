@@ -1,15 +1,18 @@
 """Pilotage administrateur (D2) : statistiques, paramètres, journal."""
 import pytest
+from django.core.cache import cache
 from django.urls import reverse
 from rest_framework.test import APIClient
 
 from apps.accounts.models import Utilisateur
 from apps.administration.models import JournalModeration
 from apps.commandes.models import ParametreSite
+from apps.paiements import sequestre
 from apps.paiements.tests.test_sequestre import (  # noqa: F401 (fixture)
     PRIX,
     acteurs,
     commande_payee,
+    compte_vendeur,
     headers,
     terminer,
 )
@@ -40,6 +43,18 @@ def test_statistiques_agregees(client, admin, acteurs):  # noqa: F811
     assert corps["volume_paye_fcfa"] == PRIX
     assert corps["commissions_fcfa"] == commande.commission_alimma
     assert corps["taux_litiges"] == 0
+    assert corps["reverse_en_attente_fcfa"] == 0
+
+    # Reversement programmé mais pas encore confirmé : compté « en attente ».
+    commande.refresh_from_db()
+    compte_vendeur(commande.vendeur)
+    sequestre.liberer(commande)
+    sequestre.programmer_reversement(commande)
+    cache.clear()
+    corps = client.get(reverse("admin-statistiques"), **headers(admin)).json()
+    assert corps["reverse_en_attente_fcfa"] == PRIX - commande.commission_alimma
+    assert corps["reverse_vendeurs_fcfa"] == 0
+    assert corps["rembourse_en_attente_fcfa"] == 0
     assert corps["nb_annonces_actives"] >= 0
 
 

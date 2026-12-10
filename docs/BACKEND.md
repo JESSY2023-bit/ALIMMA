@@ -252,7 +252,12 @@ Dans chaque app, on retrouve la même répartition :
   `admin/parametres` (lecture, `PATCH` limité à une liste blanche de clés
   typées, tout ou rien, chaque changement tracé `parametre_modifie`) ;
   `admin/journal` et `admin/moderateurs/{id}/journal` (paginés, filtres
-  `action`, `du`, `au`).
+  `action`, `du`, `au`). Les montants reversés et remboursés ne comptent que
+  les opérations confirmées ; `*_en_attente_fcfa` montre celles qui attendent
+  le worker et la tâche de suivi (sans eux, elles restent en attente).
+- **Codes promo globaux** (`promotions.py`) : `GET/POST admin/promotions`,
+  `POST admin/promotions/{id}/terminer`, `DELETE admin/promotions/{id}`
+  (refusé `PROMO_USED` si le code a servi : on le termine). Tout est tracé.
 - Commandes : `creer_administrateur`, `compare_openapi` (écarts entre le code
   et `docs/openapi.yaml`), `peupler_demo` (données de démonstration).
 
@@ -543,6 +548,7 @@ Ce qui est en place, et ce qu'il ne faut pas casser :
 
 | Date | Tâche | Résumé |
 |---|---|---|
+| 10/12/2026 | Promotions et montants en attente | Gestion des codes promo globaux par l'administrateur (liste, création, fin, suppression d'un code jamais utilisé) ; statistiques : reversements et remboursements en attente de confirmation. |
 | 10/12/2026 | Code OTP de démo et démo hébergée | `OTP_CODE_DEMO` : code fixe quand les SMS sont simulés, exposé dans `parametres/publics` avec `mode_demo`. Nouveau `config.settings.demo` : sécurité de la production (socle `deploye.py`) avec paiements et SMS simulés ; démarrage refusé avec un fournisseur réel. La production refuse toujours la simulation et le code fixe. |
 | 10/12/2026 | D4 (appui démo) | Commande `peupler_demo` : comptes, annonces avec photos, commandes à chaque étape, avis, litige et signalement, créés par les vrais services ; refusée hors passerelle simulée. |
 | 10/12/2026 | D3 (appui démo) | Favoris : `GET/POST favoris`, `DELETE favoris/{annonce_id}` (table `favoris`, unique par compte et annonce). |

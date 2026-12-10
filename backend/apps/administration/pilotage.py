@@ -92,6 +92,14 @@ def calculer_statistiques(debut, fin):
         reverse=Sum("montant", filter=Q(type=MouvementSequestre.Type.REVERSEMENT)),
         rembourse=Sum("montant", filter=Q(type=MouvementSequestre.Type.REMBOURSEMENT)),
     )
+    # Envoyés ou à envoyer, pas encore confirmés par l'opérateur (le worker
+    # et la tâche de suivi les font passer « effectue »).
+    en_attente = MouvementSequestre.objects.filter(
+        _filtre("created_at", debut, fin), statut=MouvementSequestre.Statut.EN_ATTENTE
+    ).aggregate(
+        reverse=Sum("montant", filter=Q(type=MouvementSequestre.Type.REVERSEMENT)),
+        rembourse=Sum("montant", filter=Q(type=MouvementSequestre.Type.REMBOURSEMENT)),
+    )
     litiges = Litige.objects.filter(_filtre("created_at", debut, fin)).count()
     # Taux de litiges : parmi les commandes allées jusqu'à la remise.
     remises = commandes.filter(
@@ -125,6 +133,8 @@ def calculer_statistiques(debut, fin):
         "commissions_fcfa": argent["commissions"] or 0,
         "reverse_vendeurs_fcfa": argent["reverse"] or 0,
         "rembourse_fcfa": argent["rembourse"] or 0,
+        "reverse_en_attente_fcfa": en_attente["reverse"] or 0,
+        "rembourse_en_attente_fcfa": en_attente["rembourse"] or 0,
         "nb_litiges": litiges,
         "taux_litiges": round(litiges / remises, 4) if remises else 0,
     }
@@ -149,7 +159,10 @@ class StatistiquesView(APIView):
     def get(self, request):
         """Indicateurs agrégés, mis en cache une minute par période."""
         debut, fin = _periode(request)
-        cle = f"admin:statistiques:{debut}:{fin}"
+        # Clé sans espaces ni « : » parasites : seulement les jours demandés.
+        cle = "admin:statistiques:{}:{}".format(
+            debut.date().isoformat() if debut else "-", fin.date().isoformat() if fin else "-"
+        )
         donnees = cache.get(cle)
         if donnees is None:
             donnees = calculer_statistiques(debut, fin)

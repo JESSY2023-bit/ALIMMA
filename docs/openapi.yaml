@@ -2281,21 +2281,73 @@ paths:
         '409': { description: Suppression bloquée par des rattachements }
 
   /v1/admin/promotions:
+    get:
+      tags: [Administration]
+      summary: Lister les codes promo globaux
+      responses:
+        '200':
+          description: "Codes globaux paginés ({count, next, previous, results}), du plus récent au plus ancien"
     post:
       tags: [Administration]
       summary: Créer un code promo global (applicable sur tout le site)
+      description: >
+        Un pourcentage (1 à 90) OU un montant fixe en FCFA. Le code est mis en
+        majuscules et doit être unique (casse ignorée). Dates en jours
+        Africa/Douala, bornes incluses. Action tracée `promotion_creee`.
       requestBody:
         content:
           application/json:
             schema:
               type: object
+              required: [code, date_debut, date_fin]
               properties:
                 code: { type: string }
-                reduction_pct: { type: number }
+                reduction_pct: { type: number, nullable: true }
+                reduction_montant: { type: integer, nullable: true }
                 date_debut: { type: string, format: date }
                 date_fin: { type: string, format: date }
+                usage_max: { type: integer, nullable: true }
       responses:
-        '201': { description: Promotion globale créée }
+        '201':
+          description: Promotion globale créée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: integer }
+                  code: { type: string }
+                  reduction_pct: { type: number, nullable: true }
+                  reduction_montant: { type: integer, nullable: true }
+                  debut: { type: string, format: date-time }
+                  fin: { type: string, format: date-time }
+                  usage_max: { type: integer, nullable: true }
+                  usage_actuel: { type: integer }
+                  est_actif: { type: boolean }
+                  en_cours: { type: boolean, description: "Actif, dans ses dates et pas épuisé." }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /v1/admin/promotions/{id}:
+    delete:
+      tags: [Administration]
+      summary: Supprimer un code promo jamais utilisé
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '204': { description: Supprimé (tracé `promotion_supprimee`) }
+        '404': { description: Code global introuvable }
+        '409': { description: "Code déjà utilisé (`PROMO_USED`) : le terminer à la place" }
+
+  /v1/admin/promotions/{id}/terminer:
+    post:
+      tags: [Administration]
+      summary: Terminer un code promo
+      description: Désactivation immédiate, idempotente (tracée `promotion_terminee`).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Code mis à jour }
+        '404': { description: Code global introuvable }
 
   /v1/admin/statistiques:
     get:
@@ -2326,7 +2378,9 @@ paths:
                   chiffre_affaires_total: { type: number, description: Égal à volume_paye_fcfa (nom historique). }
                   commissions_fcfa: { type: integer }
                   reverse_vendeurs_fcfa: { type: integer }
-                  rembourse_fcfa: { type: integer }
+                  rembourse_fcfa: { type: integer, description: Remboursements confirmés par l'opérateur. }
+                  reverse_en_attente_fcfa: { type: integer, description: Reversements envoyés ou à envoyer, pas encore confirmés. }
+                  rembourse_en_attente_fcfa: { type: integer, description: Remboursements envoyés ou à envoyer, pas encore confirmés. }
                   nb_litiges: { type: integer }
                   taux_litiges: { type: number, description: Litiges / commandes remises (0 à 1). }
 

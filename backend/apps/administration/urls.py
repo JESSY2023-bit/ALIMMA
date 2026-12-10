@@ -7,6 +7,7 @@ from .pilotage import (
     ParametresAdminView,
     StatistiquesView,
 )
+from .promotions import PromotionDetailView, PromotionsView, TerminerPromotionView
 from .views import (
     RoleUtilisateurView,
     SuspensionUtilisateurView,
@@ -37,5 +38,14 @@ urlpatterns = [
         "admin/moderateurs/<int:id>/journal",
         JournalModerateurView.as_view(),
         name="admin-moderateur-journal",
+    ),
+    path("admin/promotions", PromotionsView.as_view(), name="admin-promotions"),
+    path(
+        "admin/promotions/<int:id>", PromotionDetailView.as_view(), name="admin-promotion-detail"
+    ),
+    path(
+        "admin/promotions/<int:id>/terminer",
+        TerminerPromotionView.as_view(),
+        name="admin-promotion-terminer",
     ),
 ]
