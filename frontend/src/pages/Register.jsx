@@ -4,19 +4,27 @@ import { Link, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { registerSchema } from "../schemas/authSchema";
-import { useRegister } from "../hooks/useAuth";
+import { useLogin, useRegister } from "../hooks/useAuth";
+import { useAuthContext } from "../hooks/useAuthContext";
+import VerificationTelephone from "../components/auth/VerificationTelephone";
 import AuthLayout from "../layouts/AuthLayout";
 import {
   Button, Checkbox, FormAlert, Icon, Input, Notice, PasswordInput, PasswordStrength, PhoneInput, useToast,
 } from "../components/ui";
 import { toE164 } from "../utils/phone";
-import { applyApiFieldErrors, fieldError, isNetworkOrServerError } from "../utils/apiErrors";
+import { apiMessage, applyApiFieldErrors, fieldError, isNetworkOrServerError } from "../utils/apiErrors";
 
 export default function Register() {
   const navigate = useNavigate();
   const toast = useToast();
   const registerMutation = useRegister();
+  const loginMutation = useLogin();
+  const { login, getDefaultRoute } = useAuthContext();
   const [banner, setBanner] = useState(null);
+  // Après l'inscription, le numéro doit être vérifié (code SMS) avant la
+  // première connexion. Les identifiants restent en mémoire pour connecter
+  // l'utilisateur automatiquement ensuite.
+  const [aVerifier, setAVerifier] = useState(null);
   const [showReferral, setShowReferral] = useState(false);
 
   const {
@@ -42,22 +50,42 @@ export default function Register() {
     if (data.codeParrainage) payload.code_parrainage_utilise = data.codeParrainage.trim();
 
     registerMutation.mutate(payload, {
-      onSuccess: () => {
-        toast.success(`Compte créé. Bienvenue sur ALIMMA, ${payload.nom.split(" ")[0]} !`);
-        navigate("/login");
-      },
+      onSuccess: () => setAVerifier({ identifiant: payload.telephone, password: payload.password, prenom: payload.nom.split(" ")[0] }),
       onError: (error) => {
-        console.error("❌ Erreur inscription :", error.response?.data || error.message);
         if (applyApiFieldErrors(error, setError, setFocus, { code_parrainage_utilise: "codeParrainage" })) {
           if (fieldError(error, "code_parrainage_utilise")) setShowReferral(true);
           return;
         }
         if (error.response?.status === 409) setBanner({ type: "conflict" });
         else if (isNetworkOrServerError(error)) setBanner({ type: "server" });
-        else setBanner({ type: "message", message: error.response?.data?.message || "Inscription impossible. Vérifiez vos informations." });
+        else setBanner({ type: "message", message: apiMessage(error, "Inscription impossible. Vérifiez vos informations.") });
       },
     });
   };
+
+  const connecterApresVerification = () => {
+    const { identifiant, password: mdp, prenom } = aVerifier;
+    loginMutation.mutate({ identifiant, password: mdp }, {
+      onSuccess: (response) => {
+        login(response);
+        toast.success(`Numéro vérifié. Bienvenue sur ALIMMA, ${prenom} !`);
+        navigate(getDefaultRoute(), { replace: true });
+      },
+      // Le compte existe et le numéro est vérifié : il reste à se connecter à la main.
+      onError: () => navigate("/login", { replace: true }),
+    });
+  };
+
+  if (aVerifier) {
+    return (
+      <VerificationTelephone
+        telephone={aVerifier.identifiant}
+        onVerifie={connecterApresVerification}
+        onRetour={() => navigate("/login")}
+        connexionEnCours={loginMutation.isPending}
+      />
+    );
+  }
 
   return (
     <AuthLayout

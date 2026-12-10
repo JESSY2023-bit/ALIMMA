@@ -1,17 +1,7 @@
-//   const resendOtp = () =>
-//     loginMutation.mutateAsync(otp.creds).then((response) => {
-//       if (response?.session_token) setOtp((o) => ({ ...o, sessionToken: response.session_token }));
-//     });
-
-
-
-
-
-
-
-
-
-// src/pages/Login.jsx
+// src/pages/Login.jsx — Connexion (D-012), avec les cas particuliers :
+//  - téléphone pas encore vérifié → étape « Vérifiez votre numéro » puis connexion automatique ;
+//  - compte suspendu (403 ACCOUNT_SUSPENDED, D-069) → explication et contact ;
+//  - session expirée (D-113) → bandeau d'explication au-dessus du formulaire.
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
@@ -22,17 +12,21 @@ import { useAuthContext } from "../hooks/useAuthContext";
 import AuthLayout from "../layouts/AuthLayout";
 import FlowLayout from "../layouts/FlowLayout";
 import OtpStep from "../components/auth/OtpStep";
+import VerificationTelephone from "../components/auth/VerificationTelephone";
+import { renvoyerOtp } from "../services/auth";
 import { Button, Icon, Input, Notice, PasswordInput, useToast } from "../components/ui";
 import { maskPhone, normalizeIdentifier } from "../utils/phone";
-import { isNetworkOrServerError } from "../utils/apiErrors";
+import { apiCode, apiMessage, isNetworkOrServerError } from "../utils/apiErrors";
+
+// Le backend signale un téléphone non vérifié par un 401 avec ce message (pas de code dédié).
+const estTelephoneNonVerifie = (e) => apiCode(e) === "PHONE_NOT_VERIFIED" || /vérifier votre numéro/i.test(apiMessage(e, ""));
 
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
   const toast = useToast();
   
-  // ✅ On récupère getDefaultRoute depuis le contexte
-  const { login, getDefaultRoute } = useAuthContext(); 
+  const { login, getDefaultRoute, sessionExpiree, oublierExpiration } = useAuthContext();
   
   const loginMutation = useLogin();
   const verifyOtpMutation = useVerifyOtp();
@@ -40,6 +34,10 @@ export default function Login() {
   const [otp, setOtp] = useState(null);
   const [otpError, setOtpError] = useState("");
   const [badCredentials, setBadCredentials] = useState(false);
+  // Identifiants gardés en mémoire le temps de vérifier le téléphone.
+  const [aVerifier, setAVerifier] = useState(null);
+  const [suspendu, setSuspendu] = useState(false);
+  const [emailNonVerifie, setEmailNonVerifie] = useState(false);
 
   const { register, handleSubmit, watch, formState: { errors } } = useForm({
     resolver: zodResolver(loginSchema),
@@ -51,21 +49,24 @@ export default function Login() {
   
   useEffect(() => {
     setBadCredentials(false);
+    setSuspendu(false);
+    setEmailNonVerifie(false);
   }, [identifiant, password]);
 
-  // ✅ Nouvelle logique de redirection centralisée
+  // Après connexion : retour à la page demandée (PublicOnlyRoute lit le même
+  // state.from), sinon page d'accueil du rôle.
   const goNext = () => {
-    // 1. Si l'utilisateur voulait aller quelque part avant d'être déconnecté
+    oublierExpiration();
     const from = location.state?.from?.pathname;
-    if (from && from !== "/login" && from !== "/register") {
-      navigate(from, { replace: true });
-    } else {
-      // 2. Sinon, on utilise la route par défaut du rôle (calculée par le contexte)
-      // Note : on utilise un petit délai car le state user vient d'être mis à jour
-      setTimeout(() => {
-        navigate(getDefaultRoute(), { replace: true });
-      }, 0);
-    }
+    if (from && from !== "/login" && from !== "/register") navigate(from, { replace: true });
+    else setTimeout(() => navigate(getDefaultRoute(), { replace: true }), 0);
+  };
+
+  const connecterApresVerification = () => {
+    loginMutation.mutate(aVerifier, {
+      onSuccess: (response) => { login(response); goNext(); },
+      onError: (e) => { setAVerifier(null); toast.error(apiMessage(e, "Connexion impossible, réessayez.")); },
+    });
   };
 
   const onSubmit = (data) => {
@@ -81,6 +82,14 @@ export default function Login() {
         }
       },
       onError: (error) => {
+        if (apiCode(error) === "ACCOUNT_SUSPENDED") { setSuspendu(true); return; }
+        if (estTelephoneNonVerifie(error)) {
+          // Un e-mail ne dit pas quel numéro vérifier : on demande le téléphone.
+          if (creds.identifiant.includes("@")) { setEmailNonVerifie(true); return; }
+          renvoyerOtp(creds.identifiant).catch(() => {});
+          setAVerifier(creds);
+          return;
+        }
         if (isNetworkOrServerError(error)) {
           toast.show("Réseau trop lent. Votre saisie est conservée.", {
             variant: "error",
@@ -104,7 +113,7 @@ export default function Login() {
           goNext();
         },
         onError: (error) =>
-          setOtpError(error.response?.data?.message || "Code incorrect. Vérifiez les 6 chiffres reçus par SMS."),
+          setOtpError(apiMessage(error, "Code incorrect. Vérifiez les 6 chiffres reçus par SMS.")),
       },
     );
   };
@@ -114,7 +123,19 @@ export default function Login() {
       if (response?.session_token) setOtp((o) => ({ ...o, sessionToken: response.session_token }));
     });
 
-  /* ---------- Étape 2 : code SMS ---------- */
+  /* ---------- Téléphone à vérifier avant la première connexion ---------- */
+  if (aVerifier) {
+    return (
+      <VerificationTelephone
+        telephone={aVerifier.identifiant}
+        onVerifie={connecterApresVerification}
+        onRetour={() => setAVerifier(null)}
+        connexionEnCours={loginMutation.isPending}
+      />
+    );
+  }
+
+  /* ---------- Étape 2 : code SMS (double authentification, inactive au MVP) ---------- */
   if (otp) {
     const masked = maskPhone(otp.creds.identifiant);
     return (
@@ -156,6 +177,22 @@ export default function Login() {
       subtitle={<>Nouveau sur ALIMMA ? <Link to="/register" className="ui-link">Créer un compte</Link></>}
     >
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="stack stack--lg">
+        {sessionExpiree && (
+          <Notice variant="warning" title="Votre session a expiré.">
+            Par sécurité, vous avez été déconnecté après une longue inactivité. Reconnectez-vous pour reprendre là où vous en étiez.
+          </Notice>
+        )}
+        {suspendu && (
+          <Notice variant="error" title="Compte suspendu">
+            Votre compte a été suspendu par l’équipe de modération, par exemple après des signalements. Vos commandes en cours restent protégées.
+            Pour en savoir plus ou contester la décision, contactez le support depuis la <Link to="/aide">page d’aide</Link>.
+          </Notice>
+        )}
+        {emailNonVerifie && (
+          <Notice variant="warning" title="Numéro de téléphone à vérifier">
+            Connectez-vous avec votre numéro de téléphone (et non votre e-mail) : nous vous enverrons un code pour le vérifier.
+          </Notice>
+        )}
         {badCredentials && (
           <Notice variant="error" title="Identifiant ou mot de passe incorrect.">
             Vérifiez le numéro (sans le +237) ou <Link to="/mot-de-passe-oublie">réinitialisez votre mot de passe</Link>.

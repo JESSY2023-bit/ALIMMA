@@ -6,14 +6,13 @@ import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useActionCommande, useCommande } from '../hooks/useCommandes';
 import { useLaisserAvis } from '../hooks/useSocial';
-import { useAnnonceDetail } from '../hooks/useAnnonceDetail';
 import { useAuthContext } from '../hooks/useAuthContext';
 import { Button, Icon, Spinner, StatusBadge, useToast } from '../components/ui';
 import { formatFcfa, numeroCommande, MODE_PAIEMENT_COD } from '../utils/checkout';
 import { statutCommande, MODE_REMISE } from '../config/statuts';
 import { apiCode, apiMessage, fieldError } from '../utils/apiErrors';
 import { fixImageUrl } from '../utils/image';
-import { articleCommande } from '../utils/apercuCommande';
+import { articleCommande } from '../utils/commande';
 
 // Frise de suivi : position atteinte selon le statut renvoyé par l'API.
 const ETAPES = [
@@ -42,9 +41,7 @@ export default function CommandeDetail() {
 
   // Suivi quasi temps réel : on relit la commande toutes les 30 s.
   const { data: c, isLoading, isError } = useCommande(id, { refetchInterval: 30_000 });
-  // L'annonce n'est relue que si la commande ne fournit pas déjà le titre (avant D1).
-  const { data: annonceLue } = useAnnonceDetail(c && !c.annonce_titre ? c.annonce_id : null);
-  const article = articleCommande(c, annonceLue);
+  const article = articleCommande(c);
   const action = useActionCommande(id);
 
   if (isLoading) return <div className="site-wrap page cd-state"><Spinner /> Chargement de la commande…</div>;
@@ -113,7 +110,7 @@ export default function CommandeDetail() {
             <div className="tn-sum__item">
               <img src={fixImageUrl(article.vignette) || 'https://placehold.co/80x80?text=A'} alt="" />
               <div>
-                <strong>{annonceLue ? <Link to={`/annonces/${annonceLue.id}`}>{article.titre}</Link> : article.titre}</strong>
+                <strong><Link to={`/annonces/${c.annonce_id}`}>{article.titre}</Link></strong>
                 <small>{estVendeur ? 'Vous êtes le vendeur' : `Vendu par ${article.vendeur_nom || 'un vendeur ALIMMA'}`}</small>
               </div>
             </div>

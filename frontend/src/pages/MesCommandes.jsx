@@ -5,11 +5,10 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useCommandes } from '../hooks/useCommandes';
-import { useAnnonceDetail } from '../hooks/useAnnonceDetail';
 import { Icon, StatusBadge } from '../components/ui';
 import { formatFcfa, numeroCommande, MODE_PAIEMENT_COD } from '../utils/checkout';
 import { fixImageUrl } from '../utils/image';
-import { articleCommande } from '../utils/apercuCommande';
+import { articleCommande } from '../utils/commande';
 
 // Regroupement des statuts de l'API en onglets lisibles.
 const ONGLETS = [
@@ -25,11 +24,9 @@ const libellePaiement = (c) => {
   return c.statut === 'attente_paiement' ? 'Mobile Money, en attente' : 'Mobile Money';
 };
 
-/** Cellule article : titre et vignette lus depuis l'annonce. */
+/** Cellule article : titre, vignette et vendeur fournis par la commande (D1). */
 function Article({ commande }) {
-  // L'annonce n'est relue que si l'API ne fournit pas déjà le titre (avant D1).
-  const { data: lue } = useAnnonceDetail(commande.annonce_titre ? null : commande.annonce_id);
-  const { titre, vignette, vendeur_nom } = articleCommande(commande, lue);
+  const { titre, vignette, vendeur_nom } = articleCommande(commande);
   return (
     <div className="commande-row__article">
       <img

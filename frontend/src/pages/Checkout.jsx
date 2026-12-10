@@ -13,13 +13,13 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useAnnonceDetail } from '../hooks/useAnnonceDetail';
 import { useCreerCommande } from '../hooks/useCommandes';
+import { useParametresPublics } from '../hooks/useParametres';
 import { useAuthContext } from '../hooks/useAuthContext';
 import { payerCommande } from '../services/paiements';
 import { numeroPaiementSchema, remiseSchema } from '../schemas/checkoutSchema';
 import { Button, Icon, Input, Logo } from '../components/ui';
 import { raisonBlocageAchat } from '../utils/achat';
-import { fixImageUrl, vignette } from '../utils/image';
-import { memoriserApercu } from '../utils/apercuCommande';
+import { fixImageUrl } from '../utils/image';
 import { apiCode, apiMessage, fieldError } from '../utils/apiErrors';
 import {
   MODE_PAIEMENT_COD, MODE_PAIEMENT_MOMO, formatFcfa, loadAdresse, loadPromo, saveAdresse, savePromo,
@@ -49,6 +49,8 @@ export default function Checkout() {
   const { user, peutAcheter } = useAuthContext();
   const { data: annonce, isLoading, isError } = useAnnonceDetail(annonceId);
   const creerCommande = useCreerCommande();
+  // Frais de livraison et délais du site (GET /parametres/publics, sans connexion).
+  const { data: parametres } = useParametresPublics();
 
   // Adresse mémorisée → l'étape Paiement s'ouvre directement (« un clic suffit »).
   const [adresse, setAdresse] = useState(() => loadAdresse());
@@ -83,6 +85,11 @@ export default function Checkout() {
   const blocage = raisonBlocageAchat(annonce, user, peutAcheter);
   const estMomo = method !== 'cod';
   const prix = Number(annonce.prix) || 0;
+  // Les frais s'appliquent à toute commande ; la réduction d'un code promo n'est connue qu'à la création.
+  const frais = parametres ? Number(parametres.frais_livraison_fcfa) || 0 : null;
+  const total = prix + (frais ?? 0);
+  const delaiPaiement = parametres?.delai_paiement_minutes ?? 15;
+  const delaiVendeur = parametres?.delai_reponse_vendeur_heures ?? 24;
 
   const validerRemise = handleSubmit((values) => {
     saveAdresse(values);
@@ -132,7 +139,6 @@ export default function Checkout() {
       return;
     }
     savePromo('');
-    memoriserApercu(commande.id, annonce, vignette(annonce));
 
     if (!estMomo) {
       navigate(`/commandes/${commande.id}?confirmation=1`, { replace: true });
@@ -150,8 +156,8 @@ export default function Checkout() {
 
   const canConfirm = Boolean(adresse) && step === 3 && !envoi && !blocage;
   const libelleBouton = estMomo
-    ? `Payer ${formatFcfa(prix)} avec ${method === 'mtn' ? 'MoMo' : 'Orange Money'}`
-    : `Confirmer la commande · ${formatFcfa(prix)}`;
+    ? `Payer ${formatFcfa(total)} avec ${method === 'mtn' ? 'MoMo' : 'Orange Money'}`
+    : `Confirmer la commande · ${formatFcfa(total)}`;
 
   return (
     <div className="tn">
@@ -232,7 +238,7 @@ export default function Checkout() {
                 <h2 className="tn-card__title">1. Remise</h2>
                 <p>{adresse?.nom_complet} · +237 {adresse?.telephone_contact}</p>
                 <p>{adresse?.repere} · {adresse?.quartier}, {adresse?.ville}</p>
-                <p className="tn-eta"><Icon name={MODE_REMISE[adresse?.mode_remise]?.icon ?? 'handshake'} size={16} /> {MODE_REMISE[adresse?.mode_remise]?.label} · acceptation du vendeur sous 24 h</p>
+                <p className="tn-eta"><Icon name={MODE_REMISE[adresse?.mode_remise]?.icon ?? 'handshake'} size={16} /> {MODE_REMISE[adresse?.mode_remise]?.label} · acceptation du vendeur sous {delaiVendeur} h</p>
               </div>
               <button type="button" className="tn-link" onClick={() => setStep(1)}>Modifier</button>
             </section>
@@ -273,7 +279,7 @@ export default function Checkout() {
               ) : (
                 <div className="tn-note tn-note--cash">
                   <Icon name="payments" size={22} />
-                  <p>Préparez <strong>{formatFcfa(prix)} en espèces</strong> (plus les frais éventuels), de préférence l’appoint. Vous payez à la remise, après avoir vérifié l’article.</p>
+                  <p>Préparez <strong>{formatFcfa(total)} en espèces</strong>, de préférence l’appoint. Vous payez à la remise, après avoir vérifié l’article.</p>
                 </div>
               )}
               <div className="tn-actions">
@@ -307,7 +313,7 @@ export default function Checkout() {
                 </li>
               </ul>
               {estMomo && (
-                <p className="tn-note tn-note--info"><Icon name="smartphone" size={20} /> <span>Après confirmation, validez la demande sur votre téléphone avec votre code secret. Vous avez 15 minutes.</span></p>
+                <p className="tn-note tn-note--info"><Icon name="smartphone" size={20} /> <span>Après confirmation, validez la demande sur votre téléphone avec votre code secret. Vous avez {delaiPaiement} minutes.</span></p>
               )}
               <p className="tn-fine">En confirmant, vous acceptez les <Link to="/cgu">conditions générales</Link>.</p>
             </section>
@@ -345,8 +351,8 @@ export default function Checkout() {
 
             <dl className="tn-totals">
               <div><dt>Article</dt><dd>{formatFcfa(prix)}</dd></div>
-              <div><dt>{MODE_REMISE[adresse?.mode_remise ?? modeRemise]?.label ?? 'Remise'} · {adresse?.ville || 'Douala'}</dt><dd>calculée à la commande</dd></div>
-              <div className="tn-totals__total"><dt>Total article</dt><dd>{formatFcfa(prix)}</dd></div>
+              <div><dt>{MODE_REMISE[adresse?.mode_remise ?? modeRemise]?.label ?? 'Remise'} · {adresse?.ville || 'Douala'}</dt><dd>{frais == null ? '…' : frais === 0 ? 'Offerte' : formatFcfa(frais)}</dd></div>
+              <div className="tn-totals__total"><dt>Total</dt><dd>{formatFcfa(total)}</dd></div>
             </dl>
 
             <Button variant="purchase" size="lg" fullWidth disabled={!canConfirm} loading={envoi} onClick={confirmer}>

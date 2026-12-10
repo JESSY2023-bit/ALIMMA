@@ -5,13 +5,12 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useActionCommande, useCommandes } from '../hooks/useCommandes';
-import { useAnnonceDetail } from '../hooks/useAnnonceDetail';
 import { Button, Icon, StatusBadge, useToast } from '../components/ui';
 import { formatFcfa, numeroCommande, MODE_PAIEMENT_COD } from '../utils/checkout';
 import { MODE_REMISE } from '../config/statuts';
 import { apiMessage, fieldError } from '../utils/apiErrors';
 import { fixImageUrl } from '../utils/image';
-import { articleCommande } from '../utils/apercuCommande';
+import { articleCommande } from '../utils/commande';
 
 const ONGLETS = [
   { id: 'a_traiter', label: 'À traiter', statuts: ['attente_vendeur', 'acceptee'] },
@@ -65,8 +64,7 @@ export default function MesVentes() {
 /** Une vente : article, acheteur, montant net, actions selon le statut. */
 function Vente({ commande: c }) {
   const toast = useToast();
-  const { data: lue } = useAnnonceDetail(c.annonce_titre ? null : c.annonce_id);
-  const article = articleCommande(c, lue);
+  const article = articleCommande(c);
   const action = useActionCommande(c.id);
   const [refus, setRefus] = useState(false);
   const [motif, setMotif] = useState('');
