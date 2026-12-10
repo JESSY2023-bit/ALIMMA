@@ -7,6 +7,7 @@ import { useAuthContext } from '../../hooks/useAuthContext';
 import { formatFcfa } from '../../utils/checkout';
 import { timeAgo } from '../../utils/format';
 import { raisonBlocageAchat } from '../../utils/achat';
+import BoutonFavori from './BoutonFavori';
 
 export default function PurchasePanel({ annonce }) {
   const navigate = useNavigate();
@@ -33,7 +34,10 @@ export default function PurchasePanel({ annonce }) {
         )}
       </div>
 
-      <h1 className="t-h2 purchase__title">{annonce.titre}</h1>
+      <div className="purchase__head">
+        <h1 className="t-h2 purchase__title">{annonce.titre}</h1>
+        <BoutonFavori annonce={annonce} className="purchase__fav" size={22} />
+      </div>
       <p className="t-petit muted purchase__meta">
         <Icon name="location_on" size={16} /> {lieu || 'Cameroun'}
         {annonce.date_publication && <> · publiée {timeAgo(annonce.date_publication)}</>}

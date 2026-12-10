@@ -2,12 +2,12 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../ui/Icon';
 import { vignette } from '../../utils/image';
+import BoutonFavori from '../annonce/BoutonFavori';
 
 // Carte annonce de l'accueil et des « annonces similaires ». Achat direct : le bouton
 // mène au tunnel /commander/:id (pas de panier au MVP).
 
-export default function AnnonceCard({ annonce, onToggleFavorite }) {
-  const [isFav, setIsFav] = useState(Boolean(annonce?.est_favori));
+export default function AnnonceCard({ annonce }) {
   const [imgError, setImgError] = useState(false);
 
   if (!annonce) return null;
@@ -27,14 +27,6 @@ export default function AnnonceCard({ annonce, onToggleFavorite }) {
 
   const resolvedUrl = vignette(annonce);
   const imageSrc = imgError ? 'https://placehold.co/320x240?text=ALIMMA' : resolvedUrl;
-
-  const handleFavoriteClick = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const next = !isFav;
-    setIsFav(next);
-    onToggleFavorite?.(annonce, next);
-  };
 
   return (
     <article className="listing">
@@ -58,15 +50,7 @@ export default function AnnonceCard({ annonce, onToggleFavorite }) {
           </span>
         )}
 
-        <button
-          type="button"
-          className={`listing__fav ${isFav ? 'is-on' : ''}`}
-          aria-label={isFav ? 'Retirer des favoris' : 'Ajouter aux favoris'}
-          aria-pressed={isFav}
-          onClick={handleFavoriteClick}
-        >
-          <Icon name={isFav ? 'favorite' : 'favorite_border'} size={18} filled={isFav} />
-        </button>
+        <BoutonFavori annonce={annonce} className="listing__fav" size={18} />
       </div>
 
       <div className="listing__body">

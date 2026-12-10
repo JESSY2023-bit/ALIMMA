@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../ui';
 import { vignette } from '../../utils/image';
 import { formatFcfa } from '../../utils/checkout';
+import BoutonFavori from './BoutonFavori';
 
 export default function AnnonceCard({ annonce, layout = 'grid' }) {
   if (!annonce) return null;
@@ -21,7 +22,7 @@ export default function AnnonceCard({ annonce, layout = 'grid' }) {
         </Link>
         {annonce.etat === 'neuf' && <span className="ac__tag ac__tag--new">Neuf</span>}
         {isAuction && <span className="ac__tag ac__tag--auction">Enchère</span>}
-        <button type="button" className="ac__fav" aria-label="Ajouter aux favoris"><Icon name="favorite" size={20} /></button>
+        <BoutonFavori annonce={annonce} className="ac__fav" />
       </div>
 
       <div className="ac__body">

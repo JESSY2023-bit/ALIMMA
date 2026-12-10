@@ -131,3 +131,8 @@
 .sg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .sg-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 1100px) { .arb { grid-template-columns: 1fr; } }
+
+/* Titre de la fiche annonce et son cœur « favori » (D3). */
+.purchase__head { display: flex; align-items: flex-start; gap: var(--espace-3); justify-content: space-between; }
+.purchase__fav { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--neutre-200); border-radius: 50%; background: var(--neutre-0); color: var(--neutre-700); cursor: pointer; }
+.purchase__fav:hover, .purchase__fav.is-on { color: var(--etat-erreur); }

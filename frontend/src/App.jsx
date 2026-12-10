@@ -17,6 +17,7 @@ import PublierAnnonce from "./pages/PublierAnnonce";
 import SearchMap from "./pages/SearchMap";
 import SearchResults from "./pages/SearchResults";
 import MesCommandes from "./pages/MesCommandes";
+import Favoris from "./pages/Favoris";
 import CommandeDetail from "./pages/CommandeDetail";
 import OuvrirLitige from "./pages/OuvrirLitige";
 import LitigeDetail from "./pages/LitigeDetail";
@@ -102,6 +103,7 @@ export default function App() {
 
                 {/* Commandes (pas de panier au MVP : achat direct) */}
                 <Route path="/mes-commandes" element={<MesCommandes />} />
+                <Route path="/favoris" element={<Favoris />} />
                 <Route path="/commandes/:id" element={<CommandeDetail />} />
                 <Route path="/commandes/:id/litige" element={<OuvrirLitige />} />
                 <Route path="/litiges/:id" element={<LitigeDetail />} />

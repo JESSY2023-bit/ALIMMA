@@ -248,3 +248,4 @@
   .tn-lines li > span { grid-column: 2; font-weight: 600; }
   .tn-sum { padding: 16px; }
 }
+.ac__fav.is-on { color: var(--etat-erreur); }
