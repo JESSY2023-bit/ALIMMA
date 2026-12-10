@@ -136,3 +136,17 @@
 .purchase__head { display: flex; align-items: flex-start; gap: var(--espace-3); justify-content: space-between; }
 .purchase__fav { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--neutre-200); border-radius: 50%; background: var(--neutre-0); color: var(--neutre-700); cursor: pointer; }
 .purchase__fav:hover, .purchase__fav.is-on { color: var(--etat-erreur); }
+
+/* « Signaler cette annonce » (B5), sous la carte du vendeur. */
+.signaler__lien { display: inline-flex; align-items: center; gap: var(--espace-1); align-self: flex-start; color: var(--texte-secondaire); font-size: 14px; background: none; border: 0; cursor: pointer; }
+.signaler { display: flex; flex-direction: column; gap: var(--espace-4); padding: var(--espace-5); }
+.signaler__motifs { display: flex; flex-direction: column; gap: var(--espace-2); border: 0; padding: 0; margin: 0; }
+.signaler__motifs legend { margin-bottom: var(--espace-2); }
+.signaler__motif { display: flex; align-items: center; gap: var(--espace-2); cursor: pointer; }
+.signaler__erreur { margin: 0; color: var(--etat-erreur); font-size: 14px; }
+.signaler__actions { display: flex; justify-content: flex-end; gap: var(--espace-2); flex-wrap: wrap; }
+
+/* Fiche annonce : galerie + description à gauche, achat + vendeur à droite ;
+   une seule colonne sur mobile (la grille en dur débordait de l'écran). */
+.annonce-detail__grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+@media (max-width: 900px) { .annonce-detail__grid { grid-template-columns: minmax(0, 1fr); gap: 24px; } }

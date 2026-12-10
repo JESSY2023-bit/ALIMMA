@@ -2,6 +2,7 @@ import { useParams, Link } from 'react-router-dom';
 import { useAnnonceDetail, useSimilarAnnonces } from '../hooks/useAnnonceDetail';
 import AnnonceGallery from '../components/annonce/AnnonceGallery';
 import PurchasePanel from '../components/annonce/PurchasePanel';
+import SignalerAnnonce from '../components/annonce/SignalerAnnonce';
 import SellerCard from '../components/annonce/SellerCard';
 import AnnonceCard from '../components/home/AnnonceCard';
 import SearchBar from '../components/ui/SearchBar';
@@ -49,7 +50,7 @@ export default function AnnonceDetail() {
       </div>
 
       {/* Contenu principal (2 colonnes) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)', gap: '32px', alignItems: 'start' }}>
+      <div className="annonce-detail__grid">
         
         {/* Colonne de gauche : Galerie + Description */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
@@ -61,7 +62,7 @@ export default function AnnonceDetail() {
               {annonce.description}
             </p>
             
-            <div style={{ marginTop: '24px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', background: 'var(--neutre-50)', padding: '16px', borderRadius: 'var(--rayon-md)' }}>
+            <div style={{ marginTop: '24px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '16px', background: 'var(--neutre-50)', padding: '16px', borderRadius: 'var(--rayon-md)' }}>
               <div>
                 <span className="t-legende muted">État</span>
                 <p className="t-corps" style={{ fontWeight: 600 }}>{annonce.etat === 'neuf' ? 'Neuf' : 'Occasion'}</p>
@@ -79,6 +80,7 @@ export default function AnnonceDetail() {
           {/* Panneau d'achat direct : mène au tunnel /commander/:id */}
           <PurchasePanel annonce={annonce} vendeur={annonce.vendeur} />
           <SellerCard vendeur={annonce.vendeur} vendeurNom={annonce.vendeur_nom} />
+          <SignalerAnnonce annonce={annonce} />
         </div>
       </div>
 
