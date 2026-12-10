@@ -38,6 +38,7 @@ def cycle(db):
     annonce = Annonce.objects.create(
         vendeur=vendeur, categorie=categorie, titre="Article", description="Disponible",
         prix="10000", ville="Douala", statut=Annonce.Statut.RESERVEE,
+        quantite_disponible=0,
     )
     commande = Commande.objects.create(
         acheteur=acheteur, vendeur=vendeur, annonce=annonce, quantite=1,

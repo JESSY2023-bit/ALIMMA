@@ -4,26 +4,30 @@ from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.exceptions import NotFound, ValidationError
-from rest_framework.permissions import IsAuthenticated
+from django.conf import settings
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.serializers import ErreurSerializer
 from apps.accounts.permissions import TelephoneVerifie
+from apps.accounts.services import code_demo
 from apps.catalogue.models import Annonce
 
 from .serializers import (
     CommandeCreationSerializer,
     CommandeSerializer,
     MotifCommandeSerializer,
+    RemiseCommandeSerializer,
     PanierArticleEcritureSerializer,
     PanierQuantiteSerializer,
     PanierSerializer,
 )
 from .etats import transitionner
 from .models import Commande, HistoriqueStatutCommande
-from .services_commandes import creer_commande
-from .services import construire_panier, enregistrer_contenu, lire_contenu
+from .permissions import PeutAcheter
+from .services_commandes import creer_commande, remettre
+from .services import construire_panier, enregistrer_contenu, frais_livraison, lire_contenu
 
 
 def reponse_panier(utilisateur_id):
@@ -146,9 +150,9 @@ class CommandesView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get_permissions(self):
-        """Réserve l'achat à un compte dont le téléphone est vérifié."""
+        """Réserve l'achat à un compte vérifié qui n'est pas un compte de gestion."""
         if self.request.method == "POST":
-            return [IsAuthenticated(), TelephoneVerifie()]
+            return [IsAuthenticated(), TelephoneVerifie(), PeutAcheter()]
         return [IsAuthenticated()]
 
     @extend_schema(
@@ -178,10 +182,11 @@ class CommandesView(APIView):
         commandes = Commande.objects.order_by("-created_at").select_related(
             "annonce", "acheteur", "vendeur", "livraison", "code_promo"
         ).prefetch_related(
+            "annonce__images",
             Prefetch(
                 "historique_statuts",
                 queryset=HistoriqueStatutCommande.objects.select_related("acteur"),
-            )
+            ),
         )
         if role == "acheteur":
             commandes = commandes.filter(acheteur=request.user)
@@ -191,7 +196,11 @@ class CommandesView(APIView):
             commandes = commandes.filter(Q(acheteur=request.user) | Q(vendeur=request.user))
         if statut:
             commandes = commandes.filter(statut=statut)
-        return Response(CommandeSerializer(commandes, many=True).data)
+        return Response(
+            CommandeSerializer(
+                commandes, many=True, context={"utilisateur": request.user}
+            ).data
+        )
 
     @extend_schema(
         tags=["Panier & Commandes"],
@@ -214,7 +223,9 @@ class CommandesView(APIView):
             acheteur=request.user,
             donnees=serializer.validated_data,
         )
-        donnees_reponse = CommandeSerializer(commande).data
+        donnees_reponse = CommandeSerializer(
+            commande, context={"utilisateur": request.user}
+        ).data
         if message:
             donnees_reponse["message"] = message
         return Response(donnees_reponse, status=status.HTTP_201_CREATED)
@@ -225,10 +236,11 @@ def commande_visible_pour(utilisateur, commande_id):
     queryset = Commande.objects.select_related(
         "annonce", "acheteur", "vendeur", "livraison", "code_promo"
     ).prefetch_related(
+        "annonce__images",
         Prefetch(
             "historique_statuts",
             queryset=HistoriqueStatutCommande.objects.select_related("acteur"),
-        )
+        ),
     )
     if getattr(utilisateur, "role", None) in {"moderateur", "administrateur"}:
         return get_object_or_404(queryset, pk=commande_id)
@@ -253,7 +265,11 @@ class CommandeDetailView(APIView):
     )
     def get(self, request, id):
         """Retourne la commande si l'acteur peut légitimement en suivre l'état."""
-        return Response(CommandeSerializer(commande_visible_pour(request.user, id)).data)
+        return Response(
+            CommandeSerializer(
+                commande_visible_pour(request.user, id), context={"utilisateur": request.user}
+            ).data
+        )
 
 
 class CommandeActionView(APIView):
@@ -291,4 +307,71 @@ class CommandeActionView(APIView):
         commande = transitionner(commande, self.actions[action], request.user, motif)
         # La transition recharge l'objet verrouillé ; ce nouveau chargement
         # préserve le format complet, notamment l'historique fraîchement créé.
-        return Response(CommandeSerializer(commande_visible_pour(request.user, commande.id)).data)
+        return Response(
+            CommandeSerializer(
+                commande_visible_pour(request.user, commande.id),
+                context={"utilisateur": request.user},
+            ).data
+        )
+
+
+class RemiseCommandeView(APIView):
+    """Le vendeur (ou le livreur) déclare la remise avec le code de l'acheteur."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(
+        tags=["Panier & Commandes"],
+        request=RemiseCommandeSerializer,
+        responses={200: CommandeSerializer, 401: ErreurSerializer, 404: ErreurSerializer,
+                   409: ErreurSerializer, 422: ErreurSerializer},
+        operation_id="commandes_remettre_create",
+        summary="Déclarer la remise de l'article avec le code de l'acheteur",
+    )
+    def post(self, request, id):
+        """Vérifie le code puis fait passer la commande « livree »."""
+        commande = commande_visible_pour(request.user, id)
+        serializer = RemiseCommandeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        remettre(
+            commande=commande,
+            acteur=request.user,
+            code=serializer.validated_data["code_remise"],
+        )
+        return Response(
+            CommandeSerializer(
+                commande_visible_pour(request.user, id), context={"utilisateur": request.user}
+            ).data
+        )
+
+
+class ParametresPublicsView(APIView):
+    """Valeurs que l'application affiche avant toute commande (tunnel d'achat)."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_scope = "public"
+
+    @extend_schema(
+        tags=["Panier & Commandes"],
+        auth=[],
+        responses={200: OpenApiTypes.OBJECT},
+        operation_id="parametres_publics_retrieve",
+        summary="Paramètres publics (frais, délais)",
+    )
+    def get(self, request):
+        """Frais de livraison par défaut et délais du cycle de commande."""
+        return Response(
+            {
+                "frais_livraison_fcfa": frais_livraison(),
+                "delai_paiement_minutes": settings.PAIEMENT_EXPIRATION_MINUTES,
+                "delai_reponse_vendeur_heures": 24,
+                "delai_confirmation_heures": settings.SEQUESTRE_DELAI_CONFIRMATION_HEURES,
+                "delai_reponse_litige_heures": settings.LITIGE_DELAI_REPONSE_HEURES,
+                # Mode démo seulement (SMS simulés) : le front l'affiche sous
+                # la saisie du code. null dès que les SMS sont réels.
+                "otp_code_demo": code_demo(),
+                # Démo hébergée : paiements et SMS simulés (bandeau côté front).
+                "mode_demo": settings.MODE_DEMO,
+            }
+        )

@@ -47,7 +47,7 @@ CREATE TYPE statut_livraison AS ENUM ('preparee', 'en_transit', 'livree', 'echec
 
 CREATE TYPE statut_commentaire AS ENUM ('visible', 'masque', 'supprime');
 
-CREATE TYPE type_signalement AS ENUM ('annonce', 'utilisateur', 'commentaire');
+CREATE TYPE type_signalement AS ENUM ('annonce', 'utilisateur', 'commentaire', 'avis');
 
 CREATE TYPE statut_signalement AS ENUM ('ouvert', 'en_cours', 'traite', 'rejete');
 
@@ -167,6 +167,10 @@ CREATE TABLE annonces (
     longitude           DECIMAL(9,6),
     localisation        GEOGRAPHY(POINT,4326),
     statut              statut_annonce NOT NULL DEFAULT 'en_attente_moderation',
+    -- Exemplaires encore achetables ; à 0 l'annonce passe « reservee ».
+    quantite_disponible INTEGER NOT NULL DEFAULT 1
+                        CONSTRAINT annonces_quantite_disponible_positive
+                        CHECK (quantite_disponible >= 0),
     nb_vues             INTEGER DEFAULT 0,
     date_publication    TIMESTAMPTZ,
     date_expiration     TIMESTAMPTZ,
@@ -185,7 +189,8 @@ CREATE INDEX idx_annonces_localisation_gist ON annonces USING GIST (localisation
 CREATE TABLE annonce_images (
     id          BIGSERIAL PRIMARY KEY,
     annonce_id  BIGINT NOT NULL REFERENCES annonces(id) ON DELETE CASCADE,
-    url         TEXT NOT NULL,
+    url         TEXT NOT NULL,          -- WebP 1600 px max, sans métadonnées (B8)
+    url_vignette TEXT,                  -- WebP 400 px ; NULL pour les images d'avant B8
     ordre       SMALLINT DEFAULT 0
 );
 CREATE INDEX idx_annonce_images_annonce ON annonce_images(annonce_id);
@@ -226,6 +231,8 @@ CREATE TABLE commandes (
     montant_reduction   BIGINT NOT NULL DEFAULT 0,
     frais_livraison     BIGINT NOT NULL DEFAULT 0,
     montant_total       BIGINT NOT NULL,
+    -- Part ALIMMA (pourcentage + frais de service) figée à la création (B2).
+    commission_alimma   BIGINT NOT NULL DEFAULT 0,
     code_promo_id       BIGINT,
     mode_paiement       mode_paiement NOT NULL,
     statut              statut_commande NOT NULL DEFAULT 'attente_paiement',
@@ -237,12 +244,17 @@ CREATE TABLE commandes (
     longitude           DECIMAL(9,6),
     telephone_contact   VARCHAR(20) NOT NULL,
     code_parrainage_utilise VARCHAR(12),
+    -- Code de remise à 4 chiffres : créé à l'acceptation, montré à l'acheteur
+    -- seul, demandé au vendeur pour passer « livree », effacé ensuite.
+    code_remise         VARCHAR(4),
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT commandes_reduction_plafonnee
         CHECK (montant_reduction <= montant_produit),
     CONSTRAINT commandes_total_traceable
-        CHECK (montant_total = montant_produit - montant_reduction + frais_livraison)
+        CHECK (montant_total = montant_produit - montant_reduction + frais_livraison),
+    CONSTRAINT commandes_commission_plafonnee
+        CHECK (commission_alimma <= montant_total)
 );
 CREATE INDEX idx_commandes_acheteur ON commandes(acheteur_id);
 CREATE INDEX idx_commandes_vendeur ON commandes(vendeur_id);
@@ -267,7 +279,161 @@ CREATE TABLE paiements (
     reference_transaction VARCHAR(100),
     montant             BIGINT NOT NULL,
     statut              statut_paiement NOT NULL DEFAULT 'en_attente',
+    -- Passerelle ayant encaissé (notchpay, simulee) et heure limite Mobile Money.
+    passerelle          VARCHAR(30),
+    expire_at           TIMESTAMPTZ,
     paye_at             TIMESTAMPTZ,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Chaque lancement (ou relance) d'un paiement Mobile Money par l'acheteur.
+-- « reference » est la référence ALIMMA transmise à l'agrégateur.
+CREATE TABLE tentatives_paiement (
+    id                  BIGSERIAL PRIMARY KEY,
+    paiement_id         BIGINT NOT NULL REFERENCES paiements(id) ON DELETE CASCADE,
+    reference           VARCHAR(64) NOT NULL UNIQUE,
+    reference_externe   VARCHAR(100),
+    passerelle          VARCHAR(30) NOT NULL,
+    operateur           VARCHAR(10) NOT NULL,
+    telephone           VARCHAR(20) NOT NULL,
+    montant             BIGINT NOT NULL CHECK (montant >= 0),
+    statut              VARCHAR(20) NOT NULL DEFAULT 'en_attente'
+                        CONSTRAINT tentatives_statut_valide
+                        CHECK (statut IN ('en_attente', 'payee', 'echouee', 'expiree')),
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_tentatives_paiement ON tentatives_paiement(paiement_id, created_at);
+
+-- Journal d'audit des webhooks reçus (corps brut conservé, signature vérifiée).
+CREATE TABLE evenements_paiement (
+    id                  BIGSERIAL PRIMARY KEY,
+    fournisseur         VARCHAR(30) NOT NULL,
+    reference           VARCHAR(64),
+    evenement           VARCHAR(60) NOT NULL,
+    payload             TEXT NOT NULL,
+    signature_valide    BOOLEAN NOT NULL,
+    traite_at           TIMESTAMPTZ,
+    resultat            VARCHAR(200),
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- Idempotence : un événement signé n'est enregistré qu'une fois.
+CREATE UNIQUE INDEX evenements_paiement_uniques
+    ON evenements_paiement(fournisseur, reference, evenement)
+    WHERE signature_valide;
+
+-- Séquestre (B2) : livre de comptes en AJOUT SEUL de l'argent confié à ALIMMA.
+-- Types : blocage (reçu de l'acheteur), liberation (commande terminée),
+-- commission (part ALIMMA), reversement (versé au vendeur), remboursement
+-- (rendu à l'acheteur). Invariant d'une commande close :
+--   blocage = remboursement + commission + reversement   (lignes effectuées)
+CREATE TABLE mouvements_sequestre (
+    id                  BIGSERIAL PRIMARY KEY,
+    commande_id         BIGINT NOT NULL REFERENCES commandes(id),
+    type                VARCHAR(20) NOT NULL,
+    montant             BIGINT NOT NULL CHECK (montant > 0),
+    statut              VARCHAR(20) NOT NULL,           -- en_attente | effectue | echoue
+    reference           VARCHAR(64) NOT NULL UNIQUE,    -- référence ALIMMA
+    reference_externe   VARCHAR(100),                   -- identifiant passerelle
+    passerelle          VARCHAR(30),
+    tentative_paiement_id BIGINT REFERENCES tentatives_paiement(id),
+    operateur           VARCHAR(10),                    -- bénéficiaire figé
+    telephone           VARCHAR(20),
+    nom_beneficiaire    VARCHAR(120),
+    motif               VARCHAR(200),
+    tentatives          INTEGER NOT NULL DEFAULT 0 CHECK (tentatives >= 0),
+    erreur              VARCHAR(300),
+    traite_at           TIMESTAMPTZ,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_sequestre_commande ON mouvements_sequestre(commande_id, type);
+CREATE INDEX idx_sequestre_type_statut ON mouvements_sequestre(type, statut);
+-- Un encaissement n'est bloqué qu'une fois et remboursé qu'une fois.
+CREATE UNIQUE INDEX sequestre_blocage_unique
+    ON mouvements_sequestre(tentative_paiement_id) WHERE type = 'blocage';
+CREATE UNIQUE INDEX sequestre_remboursement_unique
+    ON mouvements_sequestre(tentative_paiement_id)
+    WHERE type = 'remboursement' AND statut <> 'echoue';
+-- Une commande n'est libérée, commissionnée et reversée qu'une fois.
+CREATE UNIQUE INDEX sequestre_liberation_unique
+    ON mouvements_sequestre(commande_id) WHERE type = 'liberation';
+CREATE UNIQUE INDEX sequestre_commission_unique
+    ON mouvements_sequestre(commande_id) WHERE type = 'commission';
+CREATE UNIQUE INDEX sequestre_reversement_unique
+    ON mouvements_sequestre(commande_id)
+    WHERE type = 'reversement' AND statut <> 'echoue';
+
+-- Ajout seul, garanti par la base : ni suppression, ni réécriture d'une ligne
+-- terminée ; sur une ligne en attente, seuls les champs de suivi changent.
+CREATE OR REPLACE FUNCTION sequestre_ajout_seul() RETURNS trigger AS $$
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        RAISE EXCEPTION 'mouvements_sequestre : suppression interdite (registre en ajout seul)';
+    END IF;
+    IF OLD.statut <> 'en_attente' THEN
+        RAISE EXCEPTION 'mouvements_sequestre : une ligne terminée ne se modifie plus';
+    END IF;
+    IF NEW.commande_id IS DISTINCT FROM OLD.commande_id
+        OR NEW.type IS DISTINCT FROM OLD.type
+        OR NEW.montant IS DISTINCT FROM OLD.montant
+        OR NEW.reference IS DISTINCT FROM OLD.reference
+        OR NEW.passerelle IS DISTINCT FROM OLD.passerelle
+        OR NEW.tentative_paiement_id IS DISTINCT FROM OLD.tentative_paiement_id
+        OR NEW.operateur IS DISTINCT FROM OLD.operateur
+        OR NEW.telephone IS DISTINCT FROM OLD.telephone
+        OR NEW.nom_beneficiaire IS DISTINCT FROM OLD.nom_beneficiaire
+        OR NEW.motif IS DISTINCT FROM OLD.motif
+        OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
+        RAISE EXCEPTION 'mouvements_sequestre : seuls les champs de suivi sont modifiables';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_sequestre_ajout_seul
+    BEFORE UPDATE OR DELETE ON mouvements_sequestre
+    FOR EACH ROW EXECUTE FUNCTION sequestre_ajout_seul();
+
+-- Compte Mobile Money qui reçoit les ventes d'un vendeur (modifiable par OTP).
+CREATE TABLE comptes_reversement (
+    id                  BIGSERIAL PRIMARY KEY,
+    utilisateur_id      BIGINT NOT NULL UNIQUE REFERENCES utilisateurs(id) ON DELETE CASCADE,
+    operateur           VARCHAR(10) NOT NULL,           -- mtn | orange
+    numero              VARCHAR(20) NOT NULL,           -- +2376XXXXXXXX
+    nom_titulaire       VARCHAR(120) NOT NULL,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Litiges (B4) : au plus un par commande, ouvert par l'acheteur dans les
+-- 72 h après la livraison ; réponse unique du vendeur sous 48 h ; décision
+-- d'un modérateur (vendeur | acheteur | partiel) appliquée au séquestre.
+CREATE TABLE litiges (
+    id                  BIGSERIAL PRIMARY KEY,
+    commande_id         BIGINT NOT NULL UNIQUE REFERENCES commandes(id),
+    ouvert_par_id       BIGINT NOT NULL REFERENCES utilisateurs(id),
+    motif               VARCHAR(20) NOT NULL,       -- non_recu | non_conforme | endommage | autre
+    description         TEXT NOT NULL,
+    statut              VARCHAR(20) NOT NULL DEFAULT 'ouvert',
+        -- ouvert | en_examen | resolu_vendeur | resolu_acheteur | resolu_partiel
+    reponse_vendeur     TEXT,
+    reponse_at          TIMESTAMPTZ,
+    date_limite_reponse TIMESTAMPTZ NOT NULL,
+    moderateur_id       BIGINT REFERENCES utilisateurs(id),
+    decision_motif      TEXT,
+    montant_rembourse   BIGINT CHECK (montant_rembourse >= 0),   -- FCFA
+    resolu_at           TIMESTAMPTZ,
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_litiges_file ON litiges(statut, created_at);
+
+-- Photos du dossier (WebP, 5 par personne, 5 Mo maximum à l'envoi).
+CREATE TABLE pieces_litiges (
+    id                  BIGSERIAL PRIMARY KEY,
+    litige_id           BIGINT NOT NULL REFERENCES litiges(id) ON DELETE CASCADE,
+    auteur_id           BIGINT NOT NULL REFERENCES utilisateurs(id),
+    url                 TEXT NOT NULL,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -297,11 +463,15 @@ CREATE TABLE avis (
     auteur_id       BIGINT NOT NULL REFERENCES utilisateurs(id),
     vendeur_id      BIGINT NOT NULL REFERENCES utilisateurs(id),
     note            SMALLINT NOT NULL CHECK (note BETWEEN 1 AND 5),
-    commentaire     TEXT,
+    commentaire     VARCHAR(500),
+    masque          BOOLEAN NOT NULL DEFAULT FALSE,   -- masqué par la modération (B5)
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (commande_id, auteur_id)
 );
-CREATE INDEX idx_avis_vendeur ON avis(vendeur_id);
+-- Avis possible seulement sur une commande « terminee », par son acheteur.
+-- utilisateurs.note_moyenne / nb_avis sont recalculés (avis non masqués) à
+-- chaque avis ou masquage, sous verrou du compte vendeur.
+CREATE INDEX idx_avis_vendeur ON avis(vendeur_id, created_at DESC);
 
 CREATE TABLE follows (
     follower_id     BIGINT NOT NULL REFERENCES utilisateurs(id) ON DELETE CASCADE,
@@ -443,6 +613,9 @@ CREATE TABLE signalements (
     traite_at       TIMESTAMPTZ
 );
 CREATE INDEX idx_signalements_statut ON signalements(statut);
+-- Un seul signalement ouvert par personne et par cible (B5).
+CREATE UNIQUE INDEX signalement_ouvert_unique ON signalements(signale_par_id, type, cible_id)
+    WHERE statut IN ('ouvert', 'en_cours');
 
 CREATE TABLE journal_moderation (
     id              BIGSERIAL PRIMARY KEY,

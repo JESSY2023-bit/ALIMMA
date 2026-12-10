@@ -109,9 +109,31 @@ class CommandeSerializer(serializers.ModelSerializer):
     montant_reduction = serializers.IntegerField(read_only=True)
     frais_livraison = serializers.IntegerField(read_only=True)
     montant_total = serializers.IntegerField(read_only=True)
+    # Part ALIMMA figée à la commande : le vendeur recevra montant_total - commission.
+    commission_alimma = serializers.IntegerField(read_only=True)
     code_promo = serializers.SlugRelatedField(read_only=True, slug_field="code")
     message = serializers.CharField(read_only=True, required=False)
     historique = serializers.SerializerMethodField()
+    code_remise = serializers.SerializerMethodField()
+    # Résumé de l'annonce : la liste des commandes s'affiche sans un appel
+    # supplémentaire par ligne.
+    annonce_titre = serializers.CharField(source="annonce.titre", read_only=True)
+    annonce_vignette = serializers.SerializerMethodField()
+    vendeur_nom = serializers.CharField(source="vendeur.nom", read_only=True)
+
+    def get_annonce_vignette(self, commande) -> str | None:
+        """Vignette de la première image de l'annonce (ou l'image si ancienne)."""
+        images = list(commande.annonce.images.all())
+        if not images:
+            return None
+        return images[0].url_vignette or images[0].url
+
+    def get_code_remise(self, commande) -> str | None:
+        """Le code n'est montré qu'à l'acheteur : c'est sa preuve de réception."""
+        utilisateur = self.context.get("utilisateur")
+        if utilisateur is not None and utilisateur.id == commande.acheteur_id:
+            return commande.code_remise
+        return None
 
     def get_historique(self, commande) -> list[dict]:
         """Expose la trace d'état ordonnée dans le détail de commande."""
@@ -125,12 +147,16 @@ class CommandeSerializer(serializers.ModelSerializer):
             "id",
             "acheteur_id",
             "annonce_id",
+            "annonce_titre",
+            "annonce_vignette",
             "vendeur_id",
+            "vendeur_nom",
             "montant_produit",
             "montant_reduction",
             "code_promo",
             "frais_livraison",
             "montant_total",
+            "commission_alimma",
             "mode_paiement",
             "statut",
             "mode_remise",
@@ -140,6 +166,7 @@ class CommandeSerializer(serializers.ModelSerializer):
             "latitude",
             "longitude",
             "telephone_contact",
+            "code_remise",
             "created_at",
             "historique",
             "message",
@@ -164,6 +191,12 @@ class HistoriqueStatutCommandeSerializer(serializers.ModelSerializer):
             "created_at",
         )
         read_only_fields = fields
+
+
+class RemiseCommandeSerializer(serializers.Serializer):
+    """Code de remise donné par l'acheteur au vendeur (ou au livreur)."""
+
+    code_remise = serializers.RegexField(r"^\d{4}$", max_length=4)
 
 
 class MotifCommandeSerializer(serializers.Serializer):

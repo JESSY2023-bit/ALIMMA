@@ -30,6 +30,9 @@ def declarer_operations_publiques(result, generator, request, public):
         ("/v1/admin/categories", "get"),
         ("/v1/annonces", "get"),
         ("/v1/annonces/carte", "get"),
+        # Authentifiés par signature HMAC (webhook) ou réservés au développement.
+        ("/v1/paiements/webhook/{fournisseur}", "post"),
+        ("/v1/dev/paiements/{reference}/simuler", "post"),
     ):
         operation = paths.get(path, {}).get(methode)
         if operation is not None:
@@ -68,6 +71,9 @@ INSTALLED_APPS = [
     "apps.moderation",
     "apps.administration",
     "apps.notifications",
+    "apps.paiements",
+    "apps.litiges",
+    "apps.avis",
 ]
 
 # CORS doit rester avant CommonMiddleware pour traiter les requêtes du client
@@ -150,14 +156,30 @@ STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
 }
 if MEDIA_BACKEND == "s3":
+    nom_bucket_media = os.environ["AWS_STORAGE_BUCKET_NAME"]
+    domaine_public_media = os.environ.get("AWS_S3_CUSTOM_DOMAIN", "").strip()
+
+    # L'URL de développement publique de R2 est associée au compte et
+    # attend le nom du bucket dans le chemin :
+    # ``https://pub-<id>.r2.dev/<bucket>/<objet>``. En revanche, un domaine
+    # personnalisé Cloudflare pointe déjà vers un bucket et ne doit pas
+    # recevoir ce segment.
+    if domaine_public_media.startswith("https://"):
+        domaine_public_media = domaine_public_media.removeprefix("https://")
+    elif domaine_public_media.startswith("http://"):
+        domaine_public_media = domaine_public_media.removeprefix("http://")
+    domaine_public_media = domaine_public_media.rstrip("/")
+    if domaine_public_media.endswith(".r2.dev") and "/" not in domaine_public_media:
+        domaine_public_media = f"{domaine_public_media}/{nom_bucket_media}"
+
     STORAGES["default"] = {
         "BACKEND": "storages.backends.s3.S3Storage",
         "OPTIONS": {
-            "bucket_name": os.environ["AWS_STORAGE_BUCKET_NAME"],
+            "bucket_name": nom_bucket_media,
             "endpoint_url": os.environ.get("AWS_S3_ENDPOINT_URL") or None,
             "access_key": os.environ["AWS_ACCESS_KEY_ID"],
             "secret_key": os.environ["AWS_SECRET_ACCESS_KEY"],
-            "custom_domain": os.environ.get("AWS_S3_CUSTOM_DOMAIN") or None,
+            "custom_domain": domaine_public_media or None,
             # Les médias de la marketplace sont publics : une URL stable est
             # nécessaire pour les réponses API et les CDN Cloudflare.
             "querystring_auth": AWS_QUERYSTRING_AUTH,
@@ -183,6 +205,9 @@ AUTH_USER_MODEL = "accounts.Utilisateur"
 # Le hachage bcrypt est imposé par le contrat de sécurité ALIMMA.
 PASSWORD_HASHERS = ["django.contrib.auth.hashers.BCryptSHA256PasswordHasher"]
 FEATURE_2FA_ENABLED = os.environ.get("FEATURE_2FA_ENABLED", "false").lower() == "true"
+
+# Chemin de l'interface d'administration Django, toujours terminé par « / ».
+ADMIN_URL = os.environ.get("ADMIN_URL", "admin/").strip("/") + "/"
 
 # Les chemins OpenAPI sont déjà préfixés par ``/v1``. Le serveur exposé à
 # Swagger doit donc être une origine seule, sans ce suffixe, pour éviter que
@@ -219,6 +244,14 @@ REST_FRAMEWORK = {
         "otp": os.environ.get("THROTTLE_OTP_RATE", "3/hour"),
         "publication": os.environ.get("THROTTLE_PUBLICATION_RATE", "20/day"),
         "public": os.environ.get("THROTTLE_PUBLIC_RATE", "120/minute"),
+        # Chaque demande de paiement déclenche une invite USSD sur le
+        # téléphone de l'acheteur : on limite les relances abusives.
+        "paiement": os.environ.get("THROTTLE_PAIEMENT_RATE", "10/hour"),
+        # Signalements : assez pour un usage honnête, pas pour inonder la file.
+        "signalement": os.environ.get("THROTTLE_SIGNALEMENT_RATE", "10/day"),
+        # Contact du vendeur : un acheteur sérieux contacte quelques vendeurs par
+        # jour ; au-delà, c'est une collecte de numéros.
+        "contact": os.environ.get("THROTTLE_CONTACT_RATE", "30/day"),
     },
     # DRF interprète X-Forwarded-For selon cette même topologie de proxy.
     "NUM_PROXIES": int(os.environ.get("NUM_PROXIES", "0")),
@@ -314,6 +347,7 @@ SPECTACULAR_SETTINGS = {
         {"name": "Avis & Réputation"},
         {"name": "Social"},
         {"name": "Vendeur Pro"},
+        {"name": "Litiges"},
         {"name": "Modération"},
         {"name": "Administration"},
     ],
@@ -381,3 +415,69 @@ SMS_API_URL = os.environ.get("SMS_API_URL", "")
 SMS_API_KEY = os.environ.get("SMS_API_KEY", "")
 SMS_SENDER = os.environ.get("SMS_SENDER", "ALIMMA")
 SMS_COST_FCFA = int(os.environ.get("SMS_COST_FCFA", "0"))
+# Code OTP fixe pour les démos et les tests manuels (ex. « 000000 »). Il ne
+# s'applique que si les SMS sont simulés (SMS_PROVIDER=console), sinon le
+# démarrage est refusé : un vrai SMS ne doit jamais partir avec un code connu.
+OTP_CODE_DEMO = os.environ.get("OTP_CODE_DEMO", "").strip()
+if OTP_CODE_DEMO:
+    if not (len(OTP_CODE_DEMO) == 6 and OTP_CODE_DEMO.isdigit()):
+        raise RuntimeError("OTP_CODE_DEMO doit contenir exactement 6 chiffres.")
+    if SMS_PROVIDER != "console":
+        raise RuntimeError(
+            "OTP_CODE_DEMO est interdit quand les SMS sont réels (SMS_PROVIDER=http)."
+        )
+
+# --- Paiement Mobile Money (B1) ---
+# Passerelle utilisée pour encaisser : « simulee » (aucun appel réseau, pour le
+# développement et les tests) ou « notchpay » (agrégateur MTN / Orange réel).
+PAIEMENT_PASSERELLE = os.environ.get("PAIEMENT_PASSERELLE", "simulee").strip().lower()
+# Délai laissé à l'acheteur pour payer après la création de sa commande. Passé
+# ce délai, la commande est annulée et l'annonce est remise en vente.
+PAIEMENT_EXPIRATION_MINUTES = int(os.environ.get("PAIEMENT_EXPIRATION_MINUTES", "15"))
+# La route /v1/dev/paiements/{ref}/simuler n'existe qu'en développement : la
+# production force cette valeur à False dans prod.py.
+PAIEMENT_SIMULATION_ACTIVE = False
+# Vrai seulement avec config.settings.demo (démo hébergée, tout simulé). Le
+# front l'utilise pour afficher un bandeau « Démo ».
+MODE_DEMO = False
+# Clés Notch Pay : la clé publique sert à encaisser, la clé privée aux
+# opérations sensibles (reversements, remboursements), et la clé de hachage
+# (« Hash Key » du webhook) à vérifier que les webhooks viennent bien de Notch Pay.
+NOTCHPAY_API_URL = os.environ.get("NOTCHPAY_API_URL", "https://api.notchpay.co").rstrip("/")
+NOTCHPAY_PUBLIC_KEY = os.environ.get("NOTCHPAY_PUBLIC_KEY", "")
+NOTCHPAY_PRIVATE_KEY = os.environ.get("NOTCHPAY_PRIVATE_KEY", "")
+NOTCHPAY_WEBHOOK_SECRET = os.environ.get("NOTCHPAY_WEBHOOK_SECRET", "")
+# Secret de signature des webhooks de la passerelle simulée. Il n'a de sens
+# qu'en local : la passerelle simulée est refusée en production.
+PAIEMENT_SIMULATION_SECRET = os.environ.get(
+    "PAIEMENT_SIMULATION_SECRET", "secret-de-simulation-local"
+)
+
+# --- Séquestre et reversement vendeur (B2) ---
+# Valeurs par défaut de la part ALIMMA. L'administration peut les changer à
+# chaud dans parametres_site (clés commission_pourcentage, frais_service_fcfa).
+# Le taux s'applique au prix de l'article après réduction, hors livraison.
+COMMISSION_POURCENTAGE = os.environ.get("COMMISSION_POURCENTAGE", "5")
+FRAIS_SERVICE_FCFA = int(os.environ.get("FRAIS_SERVICE_FCFA", "0"))
+# Délai après la livraison au-delà duquel une commande sans litige est
+# terminée automatiquement (l'argent est alors libéré pour le vendeur).
+SEQUESTRE_DELAI_CONFIRMATION_HEURES = int(
+    os.environ.get("SEQUESTRE_DELAI_CONFIRMATION_HEURES", "72")
+)
+# Après ce nombre d'échecs d'un reversement ou d'un remboursement, on arrête
+# les essais automatiques et on alerte les administrateurs.
+SEQUESTRE_MAX_ECHECS = int(os.environ.get("SEQUESTRE_MAX_ECHECS", "3"))
+# Après un changement de compte de reversement, on attend ce délai avant de
+# verser : si le compte du vendeur a été piraté, il a le temps de réagir au
+# SMS d'alerte avant que l'argent parte.
+REVERSEMENT_DELAI_CHANGEMENT_COMPTE_HEURES = int(
+    os.environ.get("REVERSEMENT_DELAI_CHANGEMENT_COMPTE_HEURES", "24")
+)
+
+# --- Litiges (B4) ---
+# L'acheteur peut ouvrir un litige jusqu'à SEQUESTRE_DELAI_CONFIRMATION_HEURES
+# après la livraison (même délai que la fin automatique de la commande).
+# Le vendeur a ensuite ce délai pour répondre, une seule fois.
+LITIGE_DELAI_REPONSE_HEURES = int(os.environ.get("LITIGE_DELAI_REPONSE_HEURES", "48"))
+# Photos par personne et par litige (5 Mo chacune, comme les annonces).
+LITIGE_MAX_PIECES = int(os.environ.get("LITIGE_MAX_PIECES", "5"))

@@ -174,6 +174,28 @@ def test_recherche_carte_respecte_le_rayon_et_le_statut(client, vendeur, categor
 
 
 @pytest.mark.django_db
+def test_recherche_carte_plafonne_le_nombre_de_resultats(
+    client, vendeur, categories, monkeypatch
+):
+    """La réponse publique de la carte ne renvoie jamais tout le catalogue."""
+    _, smartphones, _ = categories
+    monkeypatch.setattr("apps.catalogue.views.CARTE_MAX_RESULTATS", 2)
+    for numero in range(3):
+        creer_annonce(
+            vendeur,
+            smartphones,
+            titre=f"Annonce carte {numero}",
+            latitude="4.051100",
+            longitude="9.767900",
+            localisation="SRID=4326;POINT(9.767900 4.051100)",
+        )
+
+    reponse = client.get("/v1/annonces/carte?lat=4.051000&lng=9.768000&rayon_km=2")
+
+    assert len(reponse.json()) == 2
+
+
+@pytest.mark.django_db
 def test_recherche_carte_valide_ses_coordonnees(client):
     """Les coordonnées incomplètes ou un rayon excessif produisent une 422."""
     assert client.get("/v1/annonces/carte?lat=4.05").status_code == 422

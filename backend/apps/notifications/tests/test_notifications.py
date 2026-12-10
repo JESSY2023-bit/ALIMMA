@@ -128,3 +128,86 @@ def test_notification_deja_envoyee_est_idempotente(utilisateur):
 
     notification.refresh_from_db()
     assert notification.tentatives == 1
+
+
+# --- Code OTP jamais écrit en base ---------------------------------------------
+
+
+@pytest.mark.django_db
+def test_code_otp_jamais_ecrit_en_base_mais_envoye(utilisateur, monkeypatch):
+    """Le code ne vit que dans Redis le temps de l'envoi, puis disparaît."""
+    from unittest import mock
+
+    from django.core.cache import cache
+
+    from apps.accounts.services import OtpService
+    from apps.notifications.tasks import cle_secret
+
+    with mock.patch("apps.accounts.services.secrets.randbelow", return_value=482913):
+        OtpService.envoyer(utilisateur, OtpService.INSCRIPTION)
+
+    notification = Notification.objects.get(gabarit="otp")
+    assert "482913" not in str(notification.contexte)
+    assert notification.contexte == {"duree_minutes": 5, "champs_secrets": ["code"]}
+    assert cache.get(cle_secret(notification.id)) == {"code": "482913"}
+
+    envoyes = []
+    fournisseur = mock.Mock(nom="console", envoyer=lambda tel, msg: envoyes.append(msg))
+    monkeypatch.setattr("apps.notifications.tasks.fournisseur_sms", lambda: fournisseur)
+    envoyer_notification(notification.id)
+
+    notification.refresh_from_db()
+    assert notification.statut == Notification.Statut.ENVOYEE
+    assert "482913" in envoyes[0]
+    assert cache.get(cle_secret(notification.id)) is None
+
+
+@pytest.mark.django_db
+def test_code_expire_avant_envoi_n_est_pas_envoye(utilisateur, monkeypatch):
+    """Sans secret dans Redis, le SMS n'est pas envoyé (il serait faux)."""
+    from unittest import mock
+
+    from django.core.cache import cache
+
+    from apps.notifications.tasks import cle_secret
+
+    notification = notifier(
+        utilisateur, "otp", {"duree_minutes": 5}, contexte_secret={"code": "111111"}
+    )[0]
+    cache.delete(cle_secret(notification.id))
+    fournisseur = mock.Mock(nom="console")
+    monkeypatch.setattr("apps.notifications.tasks.fournisseur_sms", lambda: fournisseur)
+
+    envoyer_notification(notification.id)
+
+    notification.refresh_from_db()
+    assert notification.statut == Notification.Statut.ECHEC
+    fournisseur.envoyer.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_migration_efface_les_anciens_codes(utilisateur):
+    """La migration 0002 retire les codes déjà stockés en clair."""
+    import importlib
+
+    from django.db import connection
+
+    migration = importlib.import_module(
+        "apps.notifications.migrations.0002_effacer_codes_otp"
+    )
+    ancienne = Notification.objects.create(
+        destinataire=utilisateur, canal="sms", gabarit="otp",
+        contexte={"code": "654321", "duree_minutes": 5},
+    )
+    autre = Notification.objects.create(
+        destinataire=utilisateur, canal="sms", gabarit="commande_statut",
+        contexte={"commande_id": 1, "statut": "terminee"},
+    )
+
+    with connection.cursor() as curseur:
+        curseur.execute(migration.EFFACER_CODES)
+
+    ancienne.refresh_from_db()
+    autre.refresh_from_db()
+    assert ancienne.contexte == {"duree_minutes": 5, "champs_secrets": ["code"]}
+    assert autre.contexte == {"commande_id": 1, "statut": "terminee"}

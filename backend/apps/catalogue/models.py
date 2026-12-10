@@ -2,6 +2,7 @@
 from decimal import Decimal
 
 from django.db import models
+from django.db.models.functions import Now
 from django.contrib.postgres.indexes import GinIndex, GistIndex
 from django.utils import timezone
 
@@ -130,6 +131,9 @@ class Annonce(models.Model):
         choices=Statut.choices,
         default=Statut.EN_ATTENTE_MODERATION,
     )
+    # Exemplaires encore achetables. Une commande en retire un, une annulation
+    # le rend ; à zéro, l'annonce est réservée jusqu'à l'issue des commandes.
+    quantite_disponible = models.IntegerField(default=1, db_default=1)
     nb_vues = models.IntegerField(default=0)
     date_publication = models.DateTimeField(null=True, blank=True)
     date_expiration = models.DateTimeField(null=True, blank=True)
@@ -142,7 +146,11 @@ class Annonce(models.Model):
             models.CheckConstraint(
                 condition=models.Q(prix__gte=Decimal("0")),
                 name="annonces_prix_positif",
-            )
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantite_disponible__gte=0),
+                name="annonces_quantite_disponible_positive",
+            ),
         ]
         indexes = [
             models.Index(fields=["vendeur"], name="idx_annonces_vendeur"),
@@ -173,9 +181,31 @@ class AnnonceImage(models.Model):
         related_name="images",
     )
     url = models.TextField()
+    # Vignette 400 px (B8) pour les listes ; vide pour les images plus
+    # anciennes : l'API renvoie alors l'image normale.
+    url_vignette = models.TextField(null=True, blank=True)
     ordre = models.SmallIntegerField(default=0)
 
     class Meta:
         db_table = "annonce_images"
         indexes = [models.Index(fields=["annonce"], name="idx_annonce_images_annonce")]
         ordering = ("ordre", "id")
+
+
+class Favori(models.Model):
+    """Annonce mise de côté par un utilisateur (D3) ; une seule fois par annonce."""
+
+    utilisateur = models.ForeignKey(
+        "accounts.Utilisateur", on_delete=models.CASCADE, related_name="favoris"
+    )
+    annonce = models.ForeignKey(Annonce, on_delete=models.CASCADE, related_name="favoris")
+    created_at = models.DateTimeField(default=timezone.now, db_default=Now())
+
+    class Meta:
+        db_table = "favoris"
+        constraints = [
+            models.UniqueConstraint(fields=["utilisateur", "annonce"], name="favori_unique"),
+        ]
+        indexes = [
+            models.Index(fields=["utilisateur", "-created_at"], name="idx_favoris_utilisateur")
+        ]

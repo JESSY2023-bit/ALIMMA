@@ -8,10 +8,13 @@ from .views import (
     PanierArticleDetailView,
     PanierArticlesView,
     PanierView,
+    ParametresPublicsView,
+    RemiseCommandeView,
 )
 
 urlpatterns = [
     path("panier", PanierView.as_view(), name="panier"),
+    path("parametres/publics", ParametresPublicsView.as_view(), name="parametres-publics"),
     path("commandes", CommandesView.as_view(), name="commandes"),
     path("commandes/<int:id>", CommandeDetailView.as_view(), name="commande-detail"),
     path(
@@ -37,6 +40,11 @@ urlpatterns = [
         CommandeActionView.as_view(),
         {"action": "expedier"},
         name="commande-expedier",
+    ),
+    path(
+        "commandes/<int:id>/remettre",
+        RemiseCommandeView.as_view(),
+        name="commande-remettre",
     ),
     path(
         "commandes/<int:id>/confirmer-reception",

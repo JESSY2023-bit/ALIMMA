@@ -47,7 +47,7 @@ export default function AnnonceDetail() {
         
         {/* Colonne de gauche : Galerie + Description */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
-          <AnnonceGallery images={annonce.images} />
+          <AnnonceGallery key={annonce.id} images={annonce.images} />
           
           <div className="panel" style={{ padding: '24px' }}>
             <h2 className="t-h3" style={{ marginBottom: '16px' }}>Description</h2>

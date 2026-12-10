@@ -23,6 +23,7 @@ tags:
   - name: Avis & Réputation
   - name: Social
   - name: Vendeur Pro
+  - name: Litiges
   - name: Modération
   - name: Administration
 
@@ -194,10 +195,23 @@ components:
             longitude: { type: number, format: float }
         statut:
           type: string
-          enum: [en_attente_moderation, active, en_pause, rejetee, vendue, expiree]
+          enum: [en_attente_moderation, active, reservee, en_pause, rejetee, vendue, expiree]
+          description: >-
+            ``reservee`` : plus aucun exemplaire disponible, des commandes sont en cours.
+            L'annonce revient ``active`` si une commande est annulée ou si le vendeur
+            réapprovisionne ; elle devient ``vendue`` quand la dernière commande se termine.
+        quantite_disponible:
+          type: integer
+          minimum: 0
+          description: Exemplaires encore achetables. Chaque commande en engage un.
         images:
           type: array
           items: { type: string }
+          description: WebP 1600 px maximum, sans métadonnées (ni EXIF ni GPS).
+        vignettes:
+          type: array
+          items: { type: string }
+          description: Vignettes 400 px, même ordre que images (à utiliser dans les listes et la carte).
         vendeur_nom: { type: string }
         vendeur_note_moyenne: { type: number, format: float }
         nb_vues: { type: integer }
@@ -261,6 +275,12 @@ components:
             prix_depart: { type: number }
             pas_enchere: { type: number }
             date_limite: { type: string, format: date-time }
+        quantite_disponible:
+          type: integer
+          minimum: 1
+          maximum: 9999
+          default: 1
+          description: Nombre d'exemplaires identiques mis en vente.
         images:
           type: array
           minItems: 1
@@ -281,6 +301,14 @@ components:
         longitude: { type: number, nullable: true }
         etat: { type: string, enum: [neuf, occasion] }
         type_vente: { type: string, enum: [fixe, enchere] }
+        quantite_disponible:
+          type: integer
+          minimum: 1
+          maximum: 9999
+          description: >-
+            Nouveau stock disponible (hors exemplaires déjà engagés dans des commandes).
+            Réapprovisionner une annonce ``reservee`` la remet ``active`` ; ne déclenche
+            pas de nouvelle modération.
         images_ajoutees:
           type: array
           maxItems: 8
@@ -337,12 +365,16 @@ components:
         id: { type: integer }
         acheteur_id: { type: integer }
         annonce_id: { type: integer }
+        annonce_titre: { type: string }
+        annonce_vignette: { type: string, nullable: true, description: Vignette 400 px de la première image de l'annonce. }
+        vendeur_nom: { type: string }
         vendeur_id: { type: integer }
         montant_produit: { type: integer, description: Prix brut de l'annonce en FCFA. }
         montant_reduction: { type: integer, description: Réduction appliquée en FCFA. }
         code_promo: { type: string, nullable: true, description: Code promotionnel réellement appliqué. }
         frais_livraison: { type: integer, description: Frais de livraison en FCFA. }
         montant_total: { type: integer, description: montant_produit - montant_reduction + frais_livraison, en FCFA. }
+        commission_alimma: { type: integer, description: "Part ALIMMA figée à la commande (FCFA). Le vendeur reçoit montant_total - commission_alimma." }
         mode_paiement: { type: string, enum: [mobile_money, cod] }
         statut:
           type: string
@@ -354,6 +386,13 @@ components:
         latitude: { type: number, nullable: true }
         longitude: { type: number, nullable: true }
         telephone_contact: { type: string, example: "+237670000001" }
+        code_remise:
+          type: string
+          nullable: true
+          example: "4821"
+          description: >
+            Code à 4 chiffres, renvoyé uniquement à l'acheteur, de l'acceptation
+            à la remise. L'acheteur le donne au vendeur quand il reçoit l'article.
         created_at: { type: string, format: date-time }
         historique:
           type: array
@@ -376,6 +415,138 @@ components:
         telephone_contact: { type: string, example: "+237670000001" }
         code_promo: { type: string, maxLength: 30, nullable: true }
 
+    PaiementInitRequest:
+      type: object
+      required: [telephone, operateur]
+      properties:
+        telephone:
+          type: string
+          example: "+237670000000"
+          description: Numéro débité (6XXXXXXXX ou +2376XXXXXXXX), peut différer du compte.
+        operateur: { type: string, enum: [mtn, orange] }
+
+    PaiementStatut:
+      type: object
+      properties:
+        commande_id: { type: integer }
+        mode_paiement: { type: string, enum: [mobile_money, cod] }
+        statut:
+          type: string
+          enum: [en_attente, paye, echoue, rembourse]
+          description: >-
+            ``echoue`` : la dernière tentative a échoué, l'acheteur peut relancer
+            jusqu'à ``expire_at``. Une fois ``paye``, la commande passe
+            ``attente_vendeur``.
+        montant: { type: integer, description: Montant en FCFA. }
+        operateur: { type: string, enum: [mtn, orange], nullable: true }
+        reference: { type: string, nullable: true, description: Référence de la dernière tentative. }
+        statut_tentative:
+          type: string
+          nullable: true
+          enum: [en_attente, payee, echouee, expiree]
+        expire_at: { type: string, format: date-time, nullable: true }
+        paye_at: { type: string, format: date-time, nullable: true }
+
+    PaiementSimulationRequest:
+      type: object
+      required: [resultat]
+      properties:
+        resultat: { type: string, enum: [succes, echec, expiration] }
+        montant: { type: integer, minimum: 0, description: Montant annoncé par la fausse passerelle. }
+
+    CompteReversement:
+      type: object
+      description: Compte Mobile Money du vendeur. Le numéro complet n'est jamais renvoyé.
+      properties:
+        operateur: { type: string, enum: [mtn, orange] }
+        numero_masque: { type: string, example: "***123" }
+        nom_titulaire: { type: string }
+        updated_at: { type: string, format: date-time }
+        reversements_autorises_a_partir_de:
+          type: string
+          format: date-time
+          description: Après une modification, les versements attendent un délai de sécurité (24 h par défaut).
+
+    CompteReversementRequest:
+      type: object
+      required: [operateur, numero, nom_titulaire, code]
+      properties:
+        operateur: { type: string, enum: [mtn, orange] }
+        numero: { type: string, example: "690000123", description: "6XXXXXXXX ou +2376XXXXXXXX" }
+        nom_titulaire: { type: string, minLength: 2, maxLength: 120 }
+        code: { type: string, pattern: '^\d{6}$', description: Code reçu par SMS via /v1/vendeur/compte-reversement/code. }
+
+    Reversement:
+      type: object
+      properties:
+        reference: { type: string, example: REV-42-9f3a1c7e2b }
+        commande_id: { type: integer }
+        montant: { type: integer, description: Montant versé au vendeur (FCFA). }
+        statut: { type: string, enum: [en_attente, effectue, echoue] }
+        operateur: { type: string, nullable: true }
+        numero_masque: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        traite_at: { type: string, format: date-time, nullable: true }
+
+    Litige:
+      type: object
+      properties:
+        id: { type: integer }
+        commande_id: { type: integer }
+        motif: { type: string, enum: [non_recu, non_conforme, endommage, autre] }
+        description: { type: string }
+        statut: { type: string, enum: [ouvert, en_examen, resolu_vendeur, resolu_acheteur, resolu_partiel] }
+        reponse_vendeur: { type: string, nullable: true }
+        reponse_at: { type: string, format: date-time, nullable: true }
+        date_limite_reponse: { type: string, format: date-time }
+        decision_motif: { type: string, nullable: true }
+        montant_rembourse: { type: integer, nullable: true, description: FCFA rendus à l'acheteur. }
+        resolu_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        pieces:
+          type: array
+          items: { $ref: '#/components/schemas/PieceLitige' }
+
+    PieceLitige:
+      type: object
+      properties:
+        url: { type: string }
+        auteur: { type: string, enum: [acheteur, vendeur], description: Rôle de l'auteur, jamais son identité. }
+        created_at: { type: string, format: date-time }
+
+    LitigeOuvertureRequest:
+      type: object
+      required: [motif, description]
+      properties:
+        motif: { type: string, enum: [non_recu, non_conforme, endommage, autre] }
+        description: { type: string, minLength: 10, maxLength: 2000 }
+        photos:
+          type: array
+          maxItems: 5
+          items: { type: string, format: binary }
+          description: JPEG, PNG ou WebP, 5 Mo maximum chacune (multipart).
+
+    LitigeReponseRequest:
+      type: object
+      required: [texte]
+      properties:
+        texte: { type: string, minLength: 5, maxLength: 2000 }
+        photos:
+          type: array
+          maxItems: 5
+          items: { type: string, format: binary }
+
+    LitigeDecisionRequest:
+      type: object
+      required: [issue, motif]
+      properties:
+        issue: { type: string, enum: [vendeur, acheteur, partiel] }
+        montant_rembourse:
+          type: integer
+          minimum: 1
+          description: Obligatoire pour « partiel » (strictement inférieur au montant payé), interdit sinon.
+        motif: { type: string, minLength: 5, maxLength: 1000 }
+
     HistoriqueStatutCommande:
       type: object
       properties:
@@ -396,12 +567,54 @@ components:
       type: object
       properties:
         id: { type: integer }
-        commande_id: { type: integer }
-        auteur_id: { type: integer }
         vendeur_id: { type: integer }
         note: { type: integer, minimum: 1, maximum: 5 }
         commentaire: { type: string, nullable: true }
+        auteur_nom: { type: string, example: Jean M., description: Prénom et initiale seulement. }
         created_at: { type: string, format: date-time }
+
+    AvisRequest:
+      type: object
+      required: [commande_id, note]
+      properties:
+        commande_id: { type: integer }
+        note: { type: integer, minimum: 1, maximum: 5 }
+        commentaire: { type: string, maxLength: 500, nullable: true }
+
+    Signalement:
+      type: object
+      properties:
+        id: { type: integer }
+        type: { type: string, enum: [annonce, utilisateur, avis] }
+        cible_id: { type: integer }
+        motif: { type: string }
+        description: { type: string, nullable: true }
+        statut: { type: string, enum: [ouvert, en_cours, traite, rejete] }
+        created_at: { type: string, format: date-time }
+        traite_at: { type: string, format: date-time, nullable: true }
+
+    SignalementRequest:
+      type: object
+      required: [type, cible_id, motif]
+      properties:
+        type: { type: string, enum: [annonce, utilisateur, avis] }
+        cible_id: { type: integer }
+        motif: { type: string, minLength: 3, maxLength: 150 }
+        description: { type: string, maxLength: 2000, nullable: true }
+
+    TraitementSignalementRequest:
+      type: object
+      required: [action, motif]
+      properties:
+        action:
+          type: string
+          enum: [masquer, suspendre, classer]
+          description: >
+            masquer : annonce retirée (statut rejetee) ou avis masqué ;
+            suspendre : compte visé (vendeur de l'annonce, auteur de l'avis)
+            suspendu, jamais un compte modérateur ou administrateur ;
+            classer : sans suite.
+        motif: { type: string, minLength: 3, maxLength: 1000 }
 
     UtilisateurAdministration:
       type: object
@@ -549,6 +762,13 @@ paths:
                 refresh_token: <refresh_token>
                 utilisateur: { id: 1, nom: Alice Ngono }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: >
+            Compte suspendu (`ACCOUNT_SUSPENDED`). Renvoyé seulement si le mot
+            de passe est juste ; sinon la réponse reste le 401 générique.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erreur' }
         '429': { $ref: '#/components/responses/RateLimited' }
 
   /v1/auth/verify-otp:
@@ -815,6 +1035,7 @@ paths:
     get:
       tags: [Recherche]
       summary: Recherche géographique des annonces (pour affichage carte)
+      description: Renvoie au plus 200 annonces actives, les plus récentes d'abord.
       security: []
       parameters:
         - name: lat
@@ -973,6 +1194,32 @@ paths:
         '200': { description: "Liste des offres, triées par montant décroissant" }
 
   # ------------------------------------------------------ PANIER & COMMANDES
+  /v1/parametres/publics:
+    get:
+      tags: [Panier & Commandes]
+      operationId: parametres_publics_retrieve
+      summary: Paramètres publics (frais, délais)
+      description: Valeurs affichées dans le tunnel d'achat avant toute commande.
+      security: []
+      responses:
+        '200':
+          description: Paramètres
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  frais_livraison_fcfa: { type: integer }
+                  delai_paiement_minutes: { type: integer }
+                  delai_reponse_vendeur_heures: { type: integer }
+                  delai_confirmation_heures: { type: integer }
+                  delai_reponse_litige_heures: { type: integer }
+                  otp_code_demo:
+                    type: string
+                    nullable: true
+                    description: Code OTP fixe en mode démo (SMS simulés), sinon null.
+                  mode_demo: { type: boolean, description: "Vrai sur la démo hébergée (paiements et SMS simulés)." }
+
   /v1/panier:
     get:
       tags: [Panier & Commandes]
@@ -1071,6 +1318,9 @@ paths:
     post:
       tags: [Panier & Commandes]
       summary: Passer une commande d'achat direct
+      description: >-
+        Réservé aux comptes au téléphone vérifié. Les comptes moderateur et
+        administrateur ne peuvent pas acheter (403 STAFF_CANNOT_ORDER).
       requestBody:
         required: true
         content:
@@ -1157,6 +1407,38 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
 
+  /v1/commandes/{id}/remettre:
+    post:
+      tags: [Panier & Commandes]
+      operationId: commandes_remettre_create
+      summary: Déclarer la remise de l'article avec le code de l'acheteur
+      description: >
+        Vendeur (ou livreur assigné), commande « acceptee » ou « expediee ».
+        Le bon code fait passer la commande « livree » : l'acheteur a alors
+        72 h pour confirmer ou ouvrir un litige. Code faux → 422 ; après 5
+        codes faux, 409 HANDOVER_LOCKED pendant une heure.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code_remise]
+              properties:
+                code_remise: { type: string, pattern: '^\d{4}$' }
+      responses:
+        '200':
+          description: Article remis, commande livrée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Commande' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
   /v1/commandes/{id}/confirmer-reception:
     post:
       tags: [Panier & Commandes]
@@ -1170,34 +1452,112 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
 
   # -------------------------------------------------------------- PAIEMENTS
-  /v1/paiements/mobile-money/initier:
+  /v1/commandes/{id}/paiement:
     post:
       tags: [Paiements]
-      summary: Initier un paiement Mobile Money (MTN/Orange) pour une commande
+      operationId: commandes_paiement_create
+      summary: Payer une commande par Mobile Money (MTN ou Orange)
+      description: >-
+        Réservé à l'acheteur d'une commande ``mobile_money`` encore en
+        ``attente_paiement``. Crée une tentative et envoie l'invite USSD sur le
+        téléphone indiqué ; l'acheteur valide avec son code secret. Peut être
+        rappelé pour relancer après un échec, tant que ``expire_at`` n'est pas
+        dépassé. Limité à 10 demandes par heure et par compte.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
       requestBody:
+        required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [commande_id, operateur, numero_payeur]
-              properties:
-                commande_id: { type: integer }
-                operateur: { type: string, enum: [mtn, orange] }
-                numero_payeur: { type: string }
+            schema: { $ref: '#/components/schemas/PaiementInitRequest' }
       responses:
-        '202': { description: "Demande envoyée à l'opérateur, en attente de validation OTP côté utilisateur" }
+        '202':
+          description: Demande transmise ; suivre ensuite GET /v1/commandes/{id}/paiement.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaiementStatut' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: "PHONE_NOT_VERIFIED, ou le compte n'est pas l'acheteur." }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: >-
+            PAYMENT_NOT_APPLICABLE (commande COD ou n'attendant plus de paiement),
+            PAYMENT_ALREADY_DONE ou PAYMENT_EXPIRED.
+        '422': { description: Téléphone ou opérateur invalide (VALIDATION_ERROR). }
+        '429': { description: Trop de demandes (RATE_LIMITED). }
+        '502': { description: Agrégateur indisponible (PAYMENT_GATEWAY_ERROR). }
+    get:
+      tags: [Paiements]
+      operationId: commandes_paiement_retrieve
+      summary: Suivre le paiement d'une commande
+      description: >-
+        Visible des participants de la commande. Le frontend l'interroge toutes
+        les 5 secondes après POST ; si un webhook a été perdu, le serveur relit
+        l'état chez l'agrégateur au plus une fois toutes les 15 secondes.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Statut courant.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaiementStatut' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
-  /v1/paiements/mobile-money/callback:
+  /v1/paiements/webhook/{fournisseur}:
     post:
       tags: [Paiements]
-      summary: Webhook de confirmation appelé par l'API MTN/Orange
+      operationId: paiements_webhook
+      summary: Webhook signé de l'agrégateur de paiement
+      description: >-
+        Appelé par l'agrégateur (``notchpay``), jamais par le frontend.
+        Authentifié par la signature HMAC-SHA256 hexadécimale du corps brut
+        (en-tête ``X-Notch-Signature``, clé ``NOTCHPAY_WEBHOOK_SECRET``). Chaque
+        webhook est journalisé, puis l'état réel est relu auprès de
+        l'agrégateur avant toute mise à jour. Idempotent : un webhook rejoué ne
+        change rien. Reçoit aussi les événements ``transfer.*`` (reversements
+        vendeur) et ``refund.*`` (remboursements acheteur) du séquestre.
       security: []
+      parameters:
+        - name: fournisseur
+          in: path
+          required: true
+          schema: { type: string, enum: [notchpay, simulee] }
       requestBody:
         content:
           application/json:
             schema: { type: object }
       responses:
-        '200': { description: Callback traité }
+        '200': { description: Événement enregistré (même s'il est ignoré). }
+        '403': { description: Signature invalide (INVALID_SIGNATURE). }
+        '404': { description: Fournisseur inconnu ou non activé. }
+
+  /v1/dev/paiements/{reference}/simuler:
+    post:
+      tags: [Paiements]
+      operationId: dev_paiements_simuler
+      summary: "[Dev] Simuler la réussite ou l'échec d'un paiement"
+      description: >-
+        Disponible uniquement en développement (``PAIEMENT_SIMULATION_ACTIVE``),
+        404 en production. Fait passer un webhook signé de la passerelle simulée
+        par le traitement réel.
+      security: []
+      parameters:
+        - { name: reference, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PaiementSimulationRequest' }
+      responses:
+        '200':
+          description: Statut du paiement après simulation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaiementStatut' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { description: Issue inconnue (VALIDATION_ERROR). }
 
   /v1/paiements/{id}/confirmer-especes:
     post:
@@ -1255,39 +1615,53 @@ paths:
   /v1/avis:
     post:
       tags: [Avis & Réputation]
-      summary: Laisser un avis sur un vendeur après une commande livrée
+      operationId: avis_create
+      summary: Laisser un avis sur le vendeur après une commande terminée
+      description: >
+        Acheteur de la commande seulement, commande « terminee », un avis par
+        commande. 409 REVIEW_NOT_ALLOWED (commande pas terminée) ou
+        REVIEW_EXISTS (déjà noté).
       requestBody:
+        required: true
         content:
           application/json:
-            schema:
-              type: object
-              required: [commande_id, note]
-              properties:
-                commande_id: { type: integer }
-                note: { type: integer, minimum: 1, maximum: 5 }
-                commentaire: { type: string }
+            schema: { $ref: '#/components/schemas/AvisRequest' }
       responses:
         '201':
-          description: Avis enregistré
+          description: Avis enregistré, note du vendeur recalculée
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Avis' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
   /v1/utilisateurs/{id}/avis:
     get:
       tags: [Avis & Réputation]
+      operationId: utilisateurs_avis_list
       summary: Lister les avis reçus par un vendeur
+      description: Avis non masqués, du plus récent au plus ancien.
       security: []
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
       responses:
         '200':
-          description: Liste d'avis
+          description: Page d'avis
           content:
             application/json:
               schema:
-                type: array
-                items: { $ref: '#/components/schemas/Avis' }
+                type: object
+                properties:
+                  count: { type: integer }
+                  next: { type: string, nullable: true }
+                  previous: { type: string, nullable: true }
+                  results:
+                    type: array
+                    items: { $ref: '#/components/schemas/Avis' }
 
   # ------------------------------------------------------------------ SOCIAL
   /v1/follows/{vendeur_id}:
@@ -1306,12 +1680,50 @@ paths:
       responses:
         '204': { description: Abonnement supprimé }
 
+  /v1/categories:
+    get:
+      tags: [Annonces]
+      operationId: categories_list
+      summary: Lister les catégories (public)
+      description: Catégories racines avec leurs sous-catégories (`enfants`), triées par ordre d'affichage.
+      security: []
+      responses:
+        '200': { description: Arborescence des catégories }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /v1/annonces/{id}/contact:
+    get:
+      tags: [Annonces]
+      operationId: annonces_contact_retrieve
+      summary: Contacter le vendeur (téléphone, WhatsApp)
+      description: >
+        Réservé aux comptes connectés au téléphone vérifié, pour une annonce
+        active. Limité à 30 demandes par jour et par compte (THROTTLE_CONTACT_RATE)
+        pour empêcher la collecte des numéros.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Coordonnées du vendeur
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  vendeur_nom: { type: string }
+                  telephone: { type: string }
+                  whatsapp_url: { type: string, description: "Lien wa.me avec un premier message prérempli." }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: Téléphone non vérifié }
+        '404': { description: Annonce introuvable ou plus en vente }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
   /v1/favoris:
     get:
       tags: [Social]
       summary: Lister mes annonces favorites
       responses:
-        '200': { description: Liste de favoris }
+        '200': { description: "Annonces actives en favori, paginées ({count, next, previous, results}), de la plus récemment ajoutée à la plus ancienne" }
     post:
       tags: [Social]
       summary: Ajouter une annonce aux favoris
@@ -1322,7 +1734,8 @@ paths:
               type: object
               properties: { annonce_id: { type: integer } }
       responses:
-        '204': { description: Ajouté aux favoris }
+        '204': { description: Ajouté aux favoris (idempotent) }
+        '422': { description: Annonce introuvable ou plus en vente }
 
   /v1/favoris/{annonce_id}:
     delete:
@@ -1360,6 +1773,81 @@ paths:
       summary: Récupérer mon code de parrainage et mes points cumulés
       responses:
         '200': { description: Code + statistiques de parrainage }
+
+  # -------------------------------------------------------------- VENDEUR (séquestre, B2)
+  /v1/vendeur/reversements:
+    get:
+      tags: [Vendeur]
+      operationId: vendeur_reversements_list
+      summary: Relevé de mes reversements
+      description: Versements des ventes du compte connecté, du plus récent au plus ancien.
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Relevé paginé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count: { type: integer }
+                  next: { type: string, nullable: true }
+                  previous: { type: string, nullable: true }
+                  results:
+                    type: array
+                    items: { $ref: '#/components/schemas/Reversement' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/vendeur/compte-reversement:
+    get:
+      tags: [Vendeur]
+      operationId: vendeur_compte_reversement_retrieve
+      summary: Voir mon compte de reversement
+      responses:
+        '200':
+          description: Compte configuré (numéro masqué)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompteReversement' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Vendeur]
+      operationId: vendeur_compte_reversement_update
+      summary: Créer ou remplacer mon compte de reversement (code SMS requis)
+      description: >-
+        Le code s'obtient avec POST /v1/vendeur/compte-reversement/code (envoyé au
+        téléphone du compte ALIMMA). Un SMS d'alerte est envoyé après chaque
+        changement, et les versements attendent ensuite un délai de sécurité.
+        Code faux ou expiré : 422 VALIDATION_ERROR sur le champ « code ».
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CompteReversementRequest' }
+      responses:
+        '200':
+          description: Compte enregistré
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompteReversement' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { description: Trop de tentatives (RATE_LIMITED). }
+
+  /v1/vendeur/compte-reversement/code:
+    post:
+      tags: [Vendeur]
+      operationId: vendeur_compte_reversement_code
+      summary: Recevoir le code SMS de modification du compte de reversement
+      responses:
+        '202': { description: Code envoyé par SMS (valable 10 minutes, 3 essais). }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { description: Trop de demandes de code (RATE_LIMITED). }
 
   # -------------------------------------------------------------- VENDEUR PRO
   /v1/vendeur/boutique:
@@ -1473,36 +1961,216 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/ValidationError' }
 
+  /v1/commandes/{id}/litige:
+    post:
+      tags: [Litiges]
+      operationId: commandes_litige_create
+      summary: Ouvrir un litige sur une commande livrée
+      description: >
+        Acheteur seulement, commande « livree », au plus tard 72 h après la
+        livraison. La commande passe « litige » et l'argent reste bloqué.
+        409 DISPUTE_EXISTS (déjà un litige) ou DISPUTE_NOT_ALLOWED (statut, délai).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/LitigeOuvertureRequest' }
+          application/json:
+            schema: { $ref: '#/components/schemas/LitigeOuvertureRequest' }
+      responses:
+        '201':
+          description: Litige ouvert
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Litige' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /v1/litiges:
+    get:
+      tags: [Litiges]
+      operationId: litiges_list
+      summary: Lister mes litiges (acheteur ou vendeur)
+      responses:
+        '200':
+          description: Du plus récent au plus ancien
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Litige' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/litiges/{id}:
+    get:
+      tags: [Litiges]
+      operationId: litiges_retrieve
+      summary: Consulter un litige
+      description: Visible des deux parties et de la modération ; 404 pour les autres.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Dossier du litige
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Litige' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/litiges/{id}/reponse:
+    post:
+      tags: [Litiges]
+      operationId: litiges_reponse_create
+      summary: Répondre à un litige (vendeur, une seule fois, sous 48 h)
+      description: 409 DISPUTE_RESPONSE_CLOSED si déjà répondu ou délai dépassé.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/LitigeReponseRequest' }
+          application/json:
+            schema: { $ref: '#/components/schemas/LitigeReponseRequest' }
+      responses:
+        '200':
+          description: Réponse enregistrée, litige « en_examen »
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Litige' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /v1/moderation/litiges:
+    get:
+      tags: [Modération]
+      operationId: moderation_litiges_list
+      summary: File des litiges à arbitrer
+      parameters:
+        - { name: statut, in: query, schema: { type: string, enum: [ouverts, resolus], default: ouverts } }
+      responses:
+        '200':
+          description: Du plus ancien au plus récent
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Litige' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /v1/moderation/litiges/{id}/decision:
+    post:
+      tags: [Modération]
+      operationId: moderation_litiges_decision_create
+      summary: Trancher un litige
+      description: >
+        vendeur → commande terminée, argent libéré ; acheteur → commande
+        remboursée en totalité ; partiel → montant_rembourse rendu à
+        l'acheteur, le reste libéré pour le vendeur. Tracé dans le journal
+        de modération. Un modérateur partie à la commande ne peut pas trancher.
+        409 DISPUTE_CLOSED si déjà tranché.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LitigeDecisionRequest' }
+      responses:
+        '200':
+          description: Décision appliquée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Litige' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /v1/signalements:
+    post:
+      tags: [Modération]
+      operationId: signalements_create
+      summary: Signaler une annonce, un compte ou un avis
+      description: >
+        Un signalement ouvert au plus par personne et par cible (409
+        REPORT_EXISTS). Quota THROTTLE_SIGNALEMENT_RATE (10 par jour par défaut).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SignalementRequest' }
+      responses:
+        '201':
+          description: Signalement enregistré
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Signalement' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
   /v1/moderation/signalements:
     get:
       tags: [Modération]
-      summary: Lister les signalements (annonces, utilisateurs, commentaires)
+      operationId: moderation_signalements_list
+      summary: Lister les signalements
+      description: Du plus ancien au plus récent.
       parameters:
-        - name: statut
-          in: query
-          schema: { type: string }
-        - name: type
-          in: query
-          schema: { type: string, enum: [annonce, utilisateur, commentaire] }
+        - { name: statut, in: query, schema: { type: string, enum: [ouverts, traites], default: ouverts } }
+        - { name: type, in: query, schema: { type: string, enum: [annonce, utilisateur, avis] } }
       responses:
-        '200': { description: Liste des signalements }
+        '200':
+          description: File des signalements
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Signalement' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
   /v1/moderation/signalements/{id}/traiter:
     post:
       tags: [Modération]
+      operationId: moderation_signalements_traiter_create
       summary: Traiter un signalement
+      description: >
+        La décision clôt tous les signalements ouverts sur la même cible et
+        est tracée dans le journal de modération. 409 REPORT_CLOSED si déjà
+        traité ; 409 CONFLICT pour masquer une annonce qui a une commande.
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer } }
       requestBody:
+        required: true
         content:
           application/json:
-            schema:
-              type: object
-              properties:
-                statut: { type: string, enum: [traite, rejete] }
-                action: { type: string, description: "ex: suspension_utilisateur, suppression_annonce" }
+            schema: { $ref: '#/components/schemas/TraitementSignalementRequest' }
       responses:
-        '200': { description: Signalement traité }
+        '200':
+          description: Signalement traité
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Signalement' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
   /v1/moderation/commentaires/{id}:
     delete:
@@ -1651,21 +2319,73 @@ paths:
         '409': { description: Suppression bloquée par des rattachements }
 
   /v1/admin/promotions:
+    get:
+      tags: [Administration]
+      summary: Lister les codes promo globaux
+      responses:
+        '200':
+          description: "Codes globaux paginés ({count, next, previous, results}), du plus récent au plus ancien"
     post:
       tags: [Administration]
       summary: Créer un code promo global (applicable sur tout le site)
+      description: >
+        Un pourcentage (1 à 90) OU un montant fixe en FCFA. Le code est mis en
+        majuscules et doit être unique (casse ignorée). Dates en jours
+        Africa/Douala, bornes incluses. Action tracée `promotion_creee`.
       requestBody:
         content:
           application/json:
             schema:
               type: object
+              required: [code, date_debut, date_fin]
               properties:
                 code: { type: string }
-                reduction_pct: { type: number }
+                reduction_pct: { type: number, nullable: true }
+                reduction_montant: { type: integer, nullable: true }
                 date_debut: { type: string, format: date }
                 date_fin: { type: string, format: date }
+                usage_max: { type: integer, nullable: true }
       responses:
-        '201': { description: Promotion globale créée }
+        '201':
+          description: Promotion globale créée
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: integer }
+                  code: { type: string }
+                  reduction_pct: { type: number, nullable: true }
+                  reduction_montant: { type: integer, nullable: true }
+                  debut: { type: string, format: date-time }
+                  fin: { type: string, format: date-time }
+                  usage_max: { type: integer, nullable: true }
+                  usage_actuel: { type: integer }
+                  est_actif: { type: boolean }
+                  en_cours: { type: boolean, description: "Actif, dans ses dates et pas épuisé." }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /v1/admin/promotions/{id}:
+    delete:
+      tags: [Administration]
+      summary: Supprimer un code promo jamais utilisé
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '204': { description: Supprimé (tracé `promotion_supprimee`) }
+        '404': { description: Code global introuvable }
+        '409': { description: "Code déjà utilisé (`PROMO_USED`) : le terminer à la place" }
+
+  /v1/admin/promotions/{id}/terminer:
+    post:
+      tags: [Administration]
+      summary: Terminer un code promo
+      description: Désactivation immédiate, idempotente (tracée `promotion_terminee`).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Code mis à jour }
+        '404': { description: Code global introuvable }
 
   /v1/admin/statistiques:
     get:
@@ -1679,10 +2399,36 @@ paths:
               schema:
                 type: object
                 properties:
+                  periode:
+                    type: object
+                    properties:
+                      du: { type: string, format: date, nullable: true }
+                      au: { type: string, format: date, nullable: true }
                   nb_utilisateurs: { type: integer }
+                  nb_vendeurs: { type: integer }
                   nb_annonces_actives: { type: integer }
+                  nb_annonces_en_attente: { type: integer }
+                  litiges_ouverts: { type: integer }
+                  signalements_ouverts: { type: integer }
                   nb_commandes: { type: integer }
-                  chiffre_affaires_total: { type: number }
+                  commandes_par_statut: { type: object, additionalProperties: { type: integer } }
+                  volume_paye_fcfa: { type: integer }
+                  chiffre_affaires_total: { type: number, description: Égal à volume_paye_fcfa (nom historique). }
+                  commissions_fcfa: { type: integer }
+                  reverse_vendeurs_fcfa: { type: integer }
+                  rembourse_fcfa: { type: integer, description: Remboursements confirmés par l'opérateur. }
+                  reverse_en_attente_fcfa: { type: integer, description: Reversements envoyés ou à envoyer, pas encore confirmés. }
+                  rembourse_en_attente_fcfa: { type: integer, description: Remboursements envoyés ou à envoyer, pas encore confirmés. }
+                  nb_litiges: { type: integer }
+                  taux_litiges: { type: number, description: Litiges / commandes remises (0 à 1). }
+                  serie_commandes:
+                    type: array
+                    description: "Commandes créées par jour, jours vides compris : la période demandée, ou les 30 derniers jours ; 92 jours au plus (les plus récents)."
+                    items:
+                      type: object
+                      properties:
+                        jour: { type: string, format: date }
+                        commandes: { type: integer }
 
   /v1/admin/parametres:
     get:
@@ -1707,4 +2453,39 @@ paths:
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer } }
       responses:
-        '200': { description: Historique des actions de modération }
+        '200': { description: Historique des actions de modération (paginé, même format que /v1/admin/journal) }
+        '404': { description: Compte inconnu ou qui n'est pas modérateur }
+
+  /v1/admin/journal:
+    get:
+      tags: [Administration]
+      summary: Journal de modération et d'administration
+      parameters:
+        - { name: action, in: query, schema: { type: string } }
+        - { name: du, in: query, schema: { type: string, format: date } }
+        - { name: au, in: query, schema: { type: string, format: date } }
+        - { name: page, in: query, schema: { type: integer } }
+      responses:
+        '200':
+          description: Entrées, de la plus récente à la plus ancienne
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count: { type: integer }
+                  next: { type: string, nullable: true }
+                  previous: { type: string, nullable: true }
+                  results:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer }
+                        moderateur_id: { type: integer }
+                        moderateur_nom: { type: string }
+                        action: { type: string }
+                        cible_type: { type: string }
+                        cible_id: { type: integer }
+                        details: { type: string }
+                        created_at: { type: string, format: date-time }
