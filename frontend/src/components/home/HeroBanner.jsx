@@ -53,7 +53,7 @@ export default function HeroBanner() {
           background: 'rgba(255,255,255,0.1)', display: 'flex',
           alignItems: 'center', justifyContent: 'center'
         }}>
-          <Icon name="shopping_bag" size={80} style={{ opacity: 0.8 }} />
+          <Icon name="AnnonceCarding_bag" size={80} style={{ opacity: 0.8 }} />
         </div>
       </div>
     </div>
