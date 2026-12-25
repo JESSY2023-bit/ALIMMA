@@ -7,11 +7,9 @@ import SearchBar from "./SearchBar";
 import { useAuthContext } from "../../hooks/useAuthContext";
 import { useLogout } from "../../hooks/useAuth";
 import { useCategories } from "../../hooks/useCategories";
-import { usePanier } from "../../hooks/usePanier"; 
 import ConfirmModal from "../ui/confirmModal";
-import { HIGHLIGHTS, categoryPath, formatFcfa } from "../../config/navigation";
+import { HIGHLIGHTS, categoryPath } from "../../config/navigation";
 
-const unreadMessages = 0;
 
 const getInitials = (name = "") =>
   name.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
@@ -20,6 +18,8 @@ const ACCOUNT_LINKS = [
   { label: "Accueil", to: "/", icon: "home" },
   { label: "Mon compte", to: "/profile", icon: "person" },
   { label: "Mes commandes", to: "/mes-commandes", icon: "receipt_long" },
+  { label: "Mes ventes", to: "/mes-ventes", icon: "storefront" },
+  { label: "Mes reversements", to: "/reversements", icon: "account_balance_wallet" },
   { label: "Mes favoris", to: "/favoris", icon: "favorite" },
   { label: "Paramètres", to: "/parametres", icon: "settings" },
 ];
@@ -29,13 +29,6 @@ export default function Navbar() {
   const { user, isAuthenticated, logout } = useAuthContext();
   const logoutMutation = useLogout();
   const { data: categories, isLoading: isLoadingCategories } = useCategories();
-  
-  //  Récupération du panier
-  const { data: panier } = usePanier();
-
-  //  Calcul des totaux
-  const cartCount = panier?.articles?.reduce((acc, item) => acc + item.quantite, 0) || 0;
-  const cartTotal = panier?.total || 0;
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -148,15 +141,6 @@ export default function Navbar() {
             </Link>
           )}
 
-          {/* Messages (connecté) */}
-          {isAuthenticated && (
-            <Link to="/messages" className="h-action only-desktop" aria-label={`Messages${unreadMessages ? `, ${unreadMessages} non lus` : ""}`}>
-              <span className="h-icon">
-                <Icon name="chat_bubble" size={28} />
-                {unreadMessages > 0 && <span className="h-badge h-badge--alert">{unreadMessages}</span>}
-              </span>
-            </Link>
-          )}
 
           {/* Favoris */}
           <Link to="/favoris" className="h-action only-desktop">
@@ -164,15 +148,14 @@ export default function Navbar() {
             <span className="h-action__label">Favoris</span>
           </Link>
 
-          {/* ✅ Panier dynamique */}
-          <Link to="/panier" className="h-action" aria-label={`Panier, ${cartCount} article${cartCount > 1 ? "s" : ""}, ${formatFcfa(cartTotal)}`}>
+          {/* Achat direct (pas de panier au MVP) : accès rapide aux commandes */}
+          <Link to="/mes-commandes" className="h-action" aria-label="Mes commandes">
             <span className="h-icon">
-              <Icon name="shopping_cart" size={28} />
-              {cartCount > 0 && <span className="h-badge">{cartCount}</span>}
+              <Icon name="receipt_long" size={28} />
             </span>
             <span className="h-action__text only-desktop">
-              <small>Panier</small>
-              <strong>{formatFcfa(cartTotal)}</strong>
+              <small>Mes</small>
+              <strong>commandes</strong>
             </span>
           </Link>
         </div>
@@ -213,7 +196,6 @@ export default function Navbar() {
                       <Link to={l.to} onClick={closeDrawer}><Icon name={l.icon} /> {l.label}</Link>
                     </li>
                   ))}
-                  <li><Link to="/messages" onClick={closeDrawer}><Icon name="chat_bubble" /> Messages</Link></li>
                 </ul>
               )}
 

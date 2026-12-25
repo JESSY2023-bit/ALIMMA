@@ -1,11 +1,8 @@
-// Constantes et helpers partagés par le panier, le tunnel et le suivi de commande.
+// Constantes et helpers partagés par le tunnel d'achat direct et le suivi de commande.
 
-/**
- * Valeur envoyée à l'API pour « paiement à la livraison ».
- * ⚠️ Swagger ne liste que "mobile_money" ; "cash" est la valeur que votre API a acceptée
- * lors de vos essais. Si le backend change, ce serait le seul endroit à modifier.
- */
-export const MODE_PAIEMENT_COD = 'cash';
+// Valeurs de `mode_paiement` acceptées par l'API (enum de CommandeCreateRequest).
+export const MODE_PAIEMENT_COD = 'cod';
+export const MODE_PAIEMENT_MOMO = 'mobile_money';
 export const MODE_REMISE_DEFAUT = 'main_propre';
 
 export const formatFcfa = (n = 0) =>
@@ -26,7 +23,7 @@ export const saveAdresse = (a) => {
   try { localStorage.setItem(ADDR_KEY, JSON.stringify(a)); } catch { /* stockage indisponible */ }
 };
 
-// Code promo saisi dans le panier, repris au tunnel. L'API n'expose pas de route de
+// Code promo saisi dans le tunnel, conservé le temps de l'onglet. L'API n'expose pas de route de
 // validation : le code est contrôlé par POST /commandes (champ code_promo).
 const PROMO_KEY = 'alimma_code_promo';
 export const loadPromo = () => { try { return sessionStorage.getItem(PROMO_KEY) || ''; } catch { return ''; } };
@@ -34,6 +31,13 @@ export const savePromo = (code) => {
   try { code ? sessionStorage.setItem(PROMO_KEY, code) : sessionStorage.removeItem(PROMO_KEY); } catch { /* noop */ }
 };
 
+/**
+ * Numéro de commande affiché (format des maquettes : ALM-AAAA-NNNNN).
+ * L'API n'expose que l'id : le numéro en est dérivé, il n'est pas stocké.
+ */
 export const numeroCommande = (c) =>
-  c?.numero || c?.reference ||
   `ALM-${c?.created_at ? new Date(c.created_at).getFullYear() : new Date().getFullYear()}-${String(c?.id ?? 0).padStart(5, '0')}`;
+
+/** Numéro de litige affiché (LIT-AAAA-NNNN). */
+export const numeroLitige = (l) =>
+  `LIT-${l?.created_at ? new Date(l.created_at).getFullYear() : new Date().getFullYear()}-${String(l?.id ?? 0).padStart(4, '0')}`;

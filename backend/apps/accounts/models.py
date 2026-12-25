@@ -7,6 +7,7 @@ from django.contrib.auth.base_user import BaseUserManager
 from django.contrib.auth.hashers import check_password, make_password
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.db.models.functions import Now
 from django.utils import timezone
 
 
@@ -243,3 +244,20 @@ class ProfilLivreur(models.Model):
 
     class Meta:
         db_table = "profils_livreur"
+
+
+class Abonnement(models.Model):
+    """Un compte suit un vendeur (table ``follows`` du schéma de référence)."""
+
+    suiveur = models.ForeignKey(
+        Utilisateur, on_delete=models.CASCADE, related_name="abonnements"
+    )
+    vendeur = models.ForeignKey(Utilisateur, on_delete=models.CASCADE, related_name="abonnes")
+    created_at = models.DateTimeField(default=timezone.now, db_default=Now())
+
+    class Meta:
+        db_table = "follows"
+        constraints = [
+            models.UniqueConstraint(fields=["suiveur", "vendeur"], name="follow_unique"),
+        ]
+        indexes = [models.Index(fields=["vendeur"], name="idx_follows_vendeur")]

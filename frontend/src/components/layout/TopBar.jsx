@@ -12,10 +12,10 @@ export default function TopBar() {
       <div className="site-wrap topbar__inner">
         <ul className="topbar__info">
           <li>
-            <Icon name="local_shipping" size={18} /> Livraison suivie à Douala et Yaoundé
+            <Icon name="verified_user" size={18} /> Paiement protégé : argent bloqué jusqu’à la remise
           </li>
           <li>
-            <Icon name="smartphone" size={18} /> Paiement en espèces à la livraison · Mobile Money bientôt disponible
+            <Icon name="smartphone" size={18} /> Paiement MTN MoMo, Orange Money ou à la livraison
           </li>
         </ul>
         <nav className="topbar__links" aria-label="Liens utiles">

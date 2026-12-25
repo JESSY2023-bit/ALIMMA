@@ -62,8 +62,9 @@ export function useReorderCategories() {
 }
 
 /* ===================== Tableau de bord ===================== */
-export const useAdminDashboard = (period) =>
-  useQuery({ queryKey: ["admin", "dashboard", period], queryFn: () => admin.fetchDashboard(period), placeholderData: keepPreviousData });
+/** periode : { du, au } (AAAA-MM-JJ). Le backend garde ces chiffres 60 s en cache. */
+export const useAdminDashboard = (periode) =>
+  useQuery({ queryKey: ["admin", "dashboard", periode], queryFn: () => admin.fetchStatistiques(periode), placeholderData: keepPreviousData });
 
 /* ===================== Promotions ===================== */
 const PROMOS = ["admin", "promotions"];
@@ -74,7 +75,7 @@ export const useDeletePromotion = () => useInvalidating(PROMOS, ({ id }) => admi
 
 /* ===================== Journal des modérateurs ===================== */
 export const useModerationLog = (filters) =>
-  useQuery({ queryKey: ["admin", "moderation-log", filters], queryFn: () => admin.fetchModerationLog(filters), placeholderData: keepPreviousData, retry: false });
+  useQuery({ queryKey: ["admin", "moderation-log", filters], queryFn: () => admin.fetchJournal(filters), placeholderData: keepPreviousData, retry: false });
 export const useModerators = () =>
   useQuery({ queryKey: ["admin", "moderators"], queryFn: admin.fetchModerators, staleTime: 5 * 60 * 1000, placeholderData: [] });
 
@@ -83,7 +84,14 @@ const SETTINGS = ["admin", "settings"];
 export const useAdminSettings = () => useQuery({ queryKey: SETTINGS, queryFn: admin.fetchSettings });
 export function useSaveSettings() {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: (payload) => admin.saveSettings(payload), onSuccess: (saved) => qc.setQueryData(SETTINGS, saved) });
+  return useMutation({
+    mutationFn: (changes) => admin.saveSettings(changes),
+    onSuccess: (saved) => {
+      qc.setQueryData(SETTINGS, saved);
+      // Les frais de livraison publics (tunnel d'achat) en dépendent.
+      qc.invalidateQueries({ queryKey: ["parametres-publics"] });
+    },
+  });
 }
 
 

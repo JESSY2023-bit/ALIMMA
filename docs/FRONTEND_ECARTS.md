@@ -1,0 +1,50 @@
+# ALIMMA — Écarts entre les maquettes MVP et l'API
+
+Ce fichier liste les écrans ou éléments des maquettes MVP
+(`ALIMMA_Maquettes_MVP_v2.pdf`) que le frontend ne peut pas brancher sur une
+route réelle du backend (`docs/openapi.yaml`, branche `backend-update`).
+Règle : le front n'invente aucune route. Il affiche un état neutre, ou il code
+contre le contrat prévu quand celui-ci est écrit.
+
+Mis à jour le 10/12/2026 (backend-update fusionné : profil vendeur, suivi, `avis_laisse`, liens légaux).
+
+## Résolus
+
+| Écart | Résolution |
+|---|---|
+| Aucune route ne faisait passer une commande à `livree` (code de remise D-121). | Backend 6b664a5 : `POST /v1/commandes/{id}/remettre {code_remise}` ; `code_remise` visible par l'acheteur seul. Branché dans le suivi de commande. |
+| Titre et vignette dans une commande (D-053, D-110). | D1 : `annonce_titre`, `annonce_vignette`, `vendeur_nom` dans `Commande` (`utils/commande.js`). L'aperçu mémorisé à l'achat est supprimé. |
+| Frais de livraison avant commande (D-051). | D1 : `GET /v1/parametres/publics` ; le tunnel affiche les frais, le total et les délais (paiement, réponse du vendeur). |
+| Favoris (D-051). | D3 : `GET/POST /v1/favoris`, `DELETE /v1/favoris/{annonce_id}` ; cœur des cartes et de la fiche, page « Mes favoris ». |
+| Code SMS impossible à lire en démo (D-013). | d966ae2 : `OTP_CODE_DEMO` (SMS simulés seulement) et `otp_code_demo` / `mode_demo` dans `GET /parametres/publics` ; le front affiche « Mode démo : code … » sous les cases et un bandeau « Démo ». |
+| Tableau de bord, paramètres, journal admin (D-022 à D-025). | D2 : `GET /v1/admin/statistiques`, `GET/PATCH /v1/admin/parametres`, `GET /v1/admin/journal` et `/v1/admin/moderateurs/{id}/journal` ; écrans réécrits sur ces routes, données fictives retirées. |
+| Promotions globales (D-117). | a513f8a : `GET/POST /v1/admin/promotions`, `POST …/{id}/terminer`, `DELETE …/{id}` (409 `PROMO_USED` → proposer « Terminer ») ; écran branché, plus aucune donnée fictive dans le back-office. |
+| Remboursements et reversements à 0 au tableau de bord. | Montants confirmés par la tâche planifiée `suivre_sequestre` : la démo locale doit lancer `worker` et `scheduler`. a513f8a ajoute `rembourse_en_attente_fcfa` et `reverse_en_attente_fcfa`, affichés à côté. |
+| Liste des utilisateurs limitée à 20 (D-021). | `GET /v1/admin/utilisateurs` est paginé (`page`, `next`) : le back-office lit toutes les pages, jusqu'à 1 000 comptes (au-delà, passer à une pagination côté serveur). |
+| Code promo en double : message Django par défaut. | cf8d677 : 422 `details.code = ["Ce code existe déjà."]`, sans tenir compte de la casse ; affiché sous le champ « Code ». |
+| Catégories publiques (D-026). | 5e1fb43 : `GET /v1/categories`, sans connexion ; le site public ne passe plus par la route admin. |
+| Contact vendeur (D-032). | 5e1fb43 : `GET /v1/annonces/{id}/contact` → `{vendeur_nom, telephone, whatsapp_url}`, appelée seulement au clic sur « Contacter le vendeur » (401 → connexion, 403/404/429 expliqués). Masqué pour le vendeur de l'annonce. |
+| Courbe des commandes (D-020). | 5e1fb43 : `serie_commandes` dans `GET /v1/admin/statistiques` (un point par jour, 92 jours au plus) ; histogramme au tableau de bord. |
+| Profil public vendeur (D-015). | `GET /v1/annonces?vendeur_id=`, `nb_annonces_actives`, `nb_abonnes`, `est_suivi` dans `ProfilPublic`, `POST/DELETE /v1/follows/{id}` (204, idempotents) : annonces, compteurs et « Suivre » branchés. Les ventes réalisées ne sont pas exposées : compteur non affiché. |
+| Avis déjà laissé (D-070). | `avis_laisse` dans `Commande` (détail et liste) : formulaire seulement si faux, raccourci « Noter » dans « Mes commandes ». |
+| Liens CGU et mentions légales (D-100). | `cgu_url` et `mentions_legales_url` dans `GET /v1/parametres/publics` ; repli sur les pages `/legal/…` (projets) tant qu'ils valent null. |
+| Compte suspendu (D-069). | D1 : 403 `ACCOUNT_SUSPENDED` quand le mot de passe est juste ; message dédié sur la page de connexion. |
+
+## Hors MVP (non livré)
+
+Les opérations de l'openapi marquées `x-livraison: "V1.1|V1.2|V2 (non livré)"` (résumé « [Non livré — version] ») ne sont pas branchées : alertes, commentaires et leur modération (D-062, V1.2), enchères, livreur, espèces, parrainage, import, boutique, export comptable (D-118, US-050 Vendeur Pro, V2), promotions et statistiques vendeur. Décision du 10/12/2026.
+
+## Reportés après le financement
+
+Acompte, vérification vendeur (KYC), preuve d'achat, consentement CGU horodaté, TVA : décision du 10/12/2026, ne pas y toucher avant le financement.
+
+## Non bloquants
+
+| Sujet | Maquette | Situation | Ce que fait le front |
+|---|---|---|---|
+| Acompte du paiement à la livraison | D-051 | Pas d'acompte côté backend. | Le paiement à la livraison est intégral, en espèces. |
+| Vérification vendeur (KYC) | D-120 | Pas de route. | Badge « vérifié » non affiché. |
+| Preuve d'achat | D-122 | Pas de route. | Non affichée. |
+| Consentement CGU horodaté | D-123 | Pas de route. | Simple lien vers les CGU dans le tunnel. |
+| TVA | — | Hors MVP. | Non affichée. |
+| Contact du support | D-116 | Pas de route d'assistance ni de numéro officiel. | Centre d'aide sans formulaire : il renvoie vers « Mes commandes » (suivi et litige). |

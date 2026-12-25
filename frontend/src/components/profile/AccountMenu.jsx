@@ -1,14 +1,12 @@
 import { Link } from "react-router-dom";
 import { Badge, Icon, Panel } from "../ui";
 
-// Pages à créer au fur et à mesure (elles afficheront la 404 en attendant).
+// Uniquement des pages qui existent : alertes et parrainage sont hors MVP ([V1.x]).
 const SIDE_ITEMS = [
   { key: "infos", label: "Mes informations", icon: "person", to: "/profile?vue=infos" },
   { key: "annonces", label: "Mes annonces", icon: "inventory_2", to: "/mes-annonces", count: "annonces" },
   { key: "commandes", label: "Mes commandes", icon: "receipt_long", to: "/mes-commandes" },
   { key: "favoris", label: "Favoris", icon: "favorite", to: "/favoris" },
-  { key: "alertes", label: "Mes alertes", icon: "notifications_active", to: "/alertes" },
-  { key: "parrainage", label: "Parrainage", icon: "group_add", to: "/parrainage" },
   { key: "securite", label: "Sécurité", icon: "lock", to: "/profile?vue=securite" },
 ];
 
@@ -17,8 +15,7 @@ const HUB_GROUPS = [
     { key: "annonces", label: "Mes annonces", icon: "inventory_2", to: "/mes-annonces", count: "annonces" },
     { key: "commandes", label: "Mes commandes", icon: "receipt_long", to: "/mes-commandes", transit: true },
     { key: "favoris", label: "Favoris", icon: "favorite", to: "/favoris" },
-    { key: "alertes", label: "Mes alertes", icon: "notifications_active", to: "/alertes" },
-    { key: "avis", label: "Avis reçus", icon: "star", to: "/avis" },
+    { key: "ventes", label: "Mes ventes", icon: "storefront", to: "/mes-ventes" },
   ],
   [
     { key: "securite", label: "Mot de passe et sécurité", icon: "lock", to: "/profile?vue=securite" },

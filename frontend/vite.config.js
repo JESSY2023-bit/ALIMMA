@@ -18,7 +18,19 @@ export default defineConfig(({ mode }) => {
           target: env.VITE_API_PROXY_TARGET || 'http://localhost:8000',
           changeOrigin: true,
         },
+        // Les images envoyées (annonces, litiges) sont servies par Django en local.
+        '/media': {
+          target: env.VITE_API_PROXY_TARGET || 'http://localhost:8000',
+          changeOrigin: true,
+        },
       },
+    },
+    // Tests : environnement navigateur simulé (jsdom) et matchers de Testing Library.
+    test: {
+      environment: 'jsdom',
+      globals: true,
+      setupFiles: ['./src/test/setup.js'],
+      css: false,
     },
   }
 })

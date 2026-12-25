@@ -110,6 +110,10 @@ class Commande(models.Model):
     montant_reduction = models.PositiveBigIntegerField(default=0)
     frais_livraison = models.PositiveBigIntegerField(default=0)
     montant_total = models.PositiveBigIntegerField()
+    # Part d'ALIMMA (pourcentage + frais de service fixes), calculée et figée
+    # à la création : un changement de taux ne touche pas les ventes en cours.
+    # Le vendeur reçoit montant_total - commission_alimma à la fin.
+    commission_alimma = models.PositiveBigIntegerField(default=0, db_default=0)
     code_promo = models.ForeignKey(
         "CodePromo",
         on_delete=models.SET_NULL,
@@ -129,6 +133,10 @@ class Commande(models.Model):
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     telephone_contact = models.CharField(max_length=20)
     code_parrainage_utilise = models.CharField(max_length=12, null=True, blank=True)
+    # Code de remise à 4 chiffres, créé quand le vendeur accepte. Seul
+    # l'acheteur le voit ; il le donne au vendeur (ou au livreur) au moment
+    # de recevoir l'article. Effacé une fois l'article remis.
+    code_remise = models.CharField(max_length=4, null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now, db_default=Now())
     updated_at = models.DateTimeField(auto_now=True, db_default=Now())
 
@@ -148,6 +156,11 @@ class Commande(models.Model):
                     )
                 ),
                 name="commandes_total_traceable",
+            ),
+            # ALIMMA ne peut jamais prélever plus que ce que l'acheteur a payé.
+            models.CheckConstraint(
+                condition=models.Q(commission_alimma__lte=models.F("montant_total")),
+                name="commandes_commission_plafonnee",
             ),
         ]
         indexes = [
@@ -203,11 +216,19 @@ class Paiement(models.Model):
     operateur = OperateurMobileMoneyField(
         max_length=10, choices=Operateur.choices, null=True, blank=True
     )
+    # Référence ALIMMA de la tentative Mobile Money qui a réellement encaissé
+    # (voir ``paiements.TentativePaiement``). Vide tant que rien n'est payé.
     reference_transaction = models.CharField(max_length=100, null=True, blank=True)
     montant = models.PositiveBigIntegerField()
     statut = StatutPaiementField(
         max_length=20, choices=Statut.choices, default=Statut.EN_ATTENTE
     )
+    # Passerelle ayant encaissé (« notchpay », « simulee »…), utile aux
+    # remboursements et reversements qui doivent repasser par la même.
+    passerelle = models.CharField(max_length=30, null=True, blank=True)
+    # Heure limite de paiement Mobile Money : au-delà, la commande est annulée
+    # et toute nouvelle demande de paiement est refusée.
+    expire_at = models.DateTimeField(null=True, blank=True)
     paye_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now, db_default=Now())
 

@@ -1,34 +1,3 @@
-
-
-// import { api } from './api';
-
-// // Liste des annonces (déjà existant)
-// export const fetchAnnonces = async (params = { page: 1, par_page: 12 }) => {
-//   const { data } = await api.get('/annonces', { params });
-//   return data;
-// };
-
-// // ✨ Détail d'une annonce
-// export const fetchAnnonceById = async (id) => {
-//   const { data } = await api.get(`/annonces/${id}`);
-//   return data;
-// };
-
-// // ✨ Annonces similaires (basé sur la catégorie)
-// export const fetchSimilarAnnonces = async (categorie_id, excludeId) => {
-//   // On demande la même catégorie, on filtre l'annonce actuelle côté client
-//   const { data } = await api.get('/annonces', { 
-//     params: { categorie_id, par_page: 6 } 
-//   });
-  
-//   // On s'assure que l'annonce actuelle n'est pas dans les suggestions
-//   if (data && data.data) {
-//     data.data = data.data.filter(a => a.id !== excludeId);
-//   }
-//   return data;
-// };
-
-
 import { api } from './api';
 
 export const fetchAnnonces = async (params = { page: 1, par_page: 12 }) => {
@@ -103,5 +72,14 @@ export const deleteAnnonce = async (id) => {
 // --- PAUSE / RESUME ---
 export const togglePauseAnnonce = async (id) => {
   const { data } = await api.post(`/annonces/${id}/pause`, {});
+  return data;
+};
+/**
+ * GET /v1/annonces/{id}/contact → { vendeur_nom, telephone, whatsapp_url } (D-032).
+ * Le numéro n'est jamais dans l'annonce : on ne l'appelle qu'au clic sur « Contacter ».
+ * 401 non connecté · 403 téléphone non vérifié · 404 plus en vente · 429 plus de 30 demandes par jour.
+ */
+export const fetchContactVendeur = async (id) => {
+  const { data } = await api.get(`/annonces/${id}/contact`);
   return data;
 };

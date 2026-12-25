@@ -468,3 +468,25 @@ def test_echec_livraison_declenche_le_rollback(client, acteurs, annonce, monkeyp
     assert annonce.statut == Annonce.Statut.ACTIVE
     promo.refresh_from_db()
     assert promo.usage_actuel == 0
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("role", ["moderateur", "administrateur"])
+def test_compte_de_gestion_ne_peut_pas_commander(client, acteurs, annonce, role):
+    """Un modérateur ou un administrateur ne peut pas être juge et partie."""
+    gestionnaire = Utilisateur.objects.create_user(
+        nom="Gestion", telephone="+237670000509", password="mot-de-passe-solide", role=role
+    )
+
+    response = client.post(
+        "/v1/commandes",
+        corps(annonce.id),
+        content_type="application/json",
+        **headers(gestionnaire),
+    )
+
+    annonce.refresh_from_db()
+    assert response.status_code == 403
+    assert response.json()["code"] == "STAFF_CANNOT_ORDER"
+    assert not Commande.objects.exists()
+    assert annonce.quantite_disponible == 1

@@ -18,3 +18,9 @@ export const maskPhone = (value = "") => {
   const d = digitsOf(value);
   return d.length === 9 ? `+237 ${d[0]}•• •• ${d.slice(5, 7)} ${d.slice(7)}` : null;
 };
+
+/** +237670123456 → « +237 6 70 12 34 56 » ; un numéro inattendu est rendu tel quel. */
+export const formatTelephone = (value = "") => {
+  const d = digitsOf(value);
+  return d.length === 9 ? `+237 ${d[0]} ${d.slice(1, 3)} ${d.slice(3, 5)} ${d.slice(5, 7)} ${d.slice(7)}` : String(value);
+};

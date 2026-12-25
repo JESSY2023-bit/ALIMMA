@@ -1,0 +1,250 @@
+/* styles/achat.css — Achat direct : panneau d'achat de la fiche annonce (D-032)
+   et variantes du tunnel ajoutées avec la suppression du panier.
+   Uniquement des jetons du design system (index.css). */
+
+/* Panneau d'achat (colonne droite de la fiche annonce) */
+/* Pas de « sticky » : le panneau recouvrait la carte vendeur placée dessous en défilant. */
+.purchase { display: grid; gap: 16px; padding: 24px; }
+.purchase__badges { display: flex; flex-wrap: wrap; gap: 8px; }
+.purchase__title { margin: 0; overflow-wrap: anywhere; }
+.purchase__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0; }
+.purchase__price { margin: 0; color: var(--violet-700); }
+.purchase__price small { font-size: 18px; font-weight: 600; }
+.purchase__blocage { margin: -4px 0 0; padding: 10px 12px; border-radius: var(--rayon-md); background: var(--or-50); color: var(--texte-principal); }
+.purchase__protect { display: flex; gap: 12px; padding: 14px; border-radius: var(--rayon-lg); background: var(--violet-50); color: var(--violet-700); }
+.purchase__protect strong { display: block; color: var(--texte-principal); }
+.purchase__protect p { margin: 2px 0 0; color: var(--texte-secondaire); }
+.purchase__list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.purchase__list li { display: flex; align-items: center; gap: 8px; font: 400 14px/20px var(--font-corps); color: var(--texte-secondaire); }
+
+/* Tunnel : choix du mode de remise sur deux colonnes, champ placé sous les méthodes */
+.tn-methods--2 { grid-template-columns: repeat(2, 1fr); }
+.tn-form--top { margin-top: 16px; }
+
+@media (max-width: 768px) {
+  .purchase { position: static; padding: 16px; }
+  .tn-methods--2 { grid-template-columns: 1fr; }
+}
+
+/* Attente de paiement Mobile Money (D-055) */
+.py-main { display: flex; justify-content: center; padding: 40px 16px 64px; }
+.py-card { display: grid; justify-items: center; gap: 16px; width: 100%; max-width: 520px; padding: 32px; border: 1px solid var(--neutre-200); border-radius: var(--rayon-xl); background: var(--neutre-0); text-align: center; }
+.py-card h1 { margin: 0; font: 700 24px/30px var(--font-titre, var(--font-corps)); color: var(--texte-principal); }
+.py-card p { margin: 0; color: var(--texte-secondaire); }
+.py-card--ok { border-color: var(--vert-200, var(--neutre-200)); }
+.py-icon { display: grid; place-items: center; width: 80px; height: 80px; border-radius: 50%; }
+.py-icon--wait { background: var(--violet-50); color: var(--violet-700); }
+.py-icon--ok { background: var(--violet-700); color: var(--neutre-0); }
+.py-icon--ko { background: var(--or-50); color: var(--or-700); }
+.py-steps { display: grid; gap: 6px; margin: 0; padding: 0 0 0 20px; text-align: left; color: var(--texte-secondaire); }
+.py-timer { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; background: var(--violet-50); color: var(--violet-700) !important; }
+.py-timer--late { background: var(--or-50); color: var(--or-700) !important; }
+.py-resend { display: grid; gap: 12px; width: 100%; text-align: left; }
+.py-ops { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.py-op { min-height: 44px; border: 1px solid var(--neutre-200); border-radius: var(--rayon-md); background: var(--neutre-0); font: 600 14px/20px var(--font-corps); color: var(--texte-principal); cursor: pointer; }
+.py-op.is-selected { border: 2px solid var(--marque-primaire); background: var(--violet-50); }
+.py-op:focus-visible { outline: none; box-shadow: var(--anneau-focus); }
+.py-sim { display: grid; gap: 8px; width: 100%; padding: 12px; border: 1px dashed var(--or-400); border-radius: var(--rayon-md); background: var(--or-50); }
+.py-sim p { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; }
+.py-sim div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.py-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.py-link { color: var(--marque-primaire); font-weight: 600; }
+.py-fine { font-size: 13px; }
+.py-state { display: grid; justify-items: center; gap: 12px; padding: 48px; color: var(--texte-secondaire); }
+
+/* Litiges (D-119) et avis (B5) */
+.lt { display: grid; gap: 16px; }
+.lt-form { display: grid; gap: 12px; }
+.lt-motifs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 0; padding: 0; border: 0; }
+.lt-motifs legend { margin-bottom: 12px; }
+.lt-label { font: 600 14px/20px var(--font-corps); color: var(--texte-principal); }
+.lt-form textarea, .cd-motif textarea, .av-form textarea { width: 100%; padding: 12px; border: 1px solid var(--neutre-300, var(--neutre-200)); border-radius: var(--rayon-md); font: 400 15px/22px var(--font-corps); resize: vertical; }
+.lt-count { justify-self: end; color: var(--texte-tertiaire); }
+.lt-photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.lt-photos figure { position: relative; margin: 0; }
+.lt-photos img { width: 88px; height: 88px; object-fit: cover; border-radius: var(--rayon-md); }
+.lt-photos figure button { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .6); color: var(--neutre-0); cursor: pointer; }
+.lt-photos figcaption { font-size: 12px; color: var(--texte-tertiaire); text-align: center; }
+.lt-add { display: grid; place-items: center; align-content: center; gap: 4px; width: 88px; height: 88px; border: 1px dashed var(--violet-300); border-radius: var(--rayon-md); color: var(--marque-primaire); font-size: 13px; cursor: pointer; }
+.lt-texte { margin: 0; white-space: pre-line; color: var(--texte-principal); }
+.lt-signaler { width: 100%; margin-top: 12px; }
+.av-form { display: grid; gap: 12px; margin-top: 12px; }
+.av-stars { display: flex; gap: 4px; }
+.av-stars button { padding: 2px; border: 0; background: none; color: var(--or-400); cursor: pointer; }
+.av-mot { min-height: 20px; margin: 0; color: var(--or-700, #8a5a00); font-weight: 700; }
+.av-label { font-weight: 600; }
+.av-label small, .av-compteur { color: var(--texte-tertiaire); font-weight: 400; }
+.av-compteur { margin-top: -6px; font-size: 13px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 768px) { .lt-motifs { grid-template-columns: 1fr; } }
+
+/* Mes ventes (D-110) */
+.mv-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.mv-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.mv-item { display: grid; grid-template-columns: 72px 1fr auto auto; align-items: center; gap: 16px; padding: 16px; }
+.mv-item > img { width: 72px; height: 72px; object-fit: cover; border-radius: var(--rayon-md); }
+.mv-body p { margin: 0; }
+.mv-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mv-titre { font-weight: 600; color: var(--texte-principal); }
+.mv-money { display: grid; text-align: right; }
+.mv-money strong { color: var(--violet-700); font-size: 18px; }
+.mv-money small { color: var(--texte-tertiaire); }
+.mv-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mv-refus { grid-column: 1 / -1; }
+
+/* Reversements (D-121) */
+.rv { display: grid; gap: 16px; }
+.rv-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.rv-kpi { display: grid; gap: 4px; padding: 16px; }
+.rv-kpi small { color: var(--texte-tertiaire); }
+.rv-kpi strong { font-size: 22px; color: var(--violet-700); }
+.rv-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 16px; align-items: start; }
+.rv-table, .rv-compte { display: grid; gap: 12px; padding: 20px; }
+.rv-table table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.rv-table th { text-align: left; color: var(--texte-tertiaire); font-weight: 600; padding: 8px; border-bottom: 1px solid var(--neutre-200); }
+.rv-table td { padding: 10px 8px; border-bottom: 1px solid var(--neutre-100, var(--neutre-200)); }
+.rv-numero { display: flex; gap: 10px; margin: 0; }
+.rv-pages { display: flex; gap: 8px; }
+@media (max-width: 900px) {
+  .mv-item { grid-template-columns: 56px 1fr; }
+  .mv-money { text-align: left; }
+  .rv-layout, .rv-kpis { grid-template-columns: 1fr; }
+}
+
+/* Code de remise à 4 chiffres (D-121) */
+.cr-code { display: grid; justify-items: center; gap: 4px; margin-top: 12px; padding: 16px; border: 2px dashed var(--or-400); border-radius: var(--rayon-lg); background: var(--or-50); text-align: center; }
+.cr-code small { color: var(--texte-secondaire); }
+.cr-code strong { font: 700 36px/40px var(--font-corps); letter-spacing: .3em; color: var(--violet-700); }
+.cr-input { width: 140px; padding: 10px; border: 1px solid var(--neutre-300, var(--neutre-200)); border-radius: var(--rayon-md); font: 700 24px/28px var(--font-corps); letter-spacing: .3em; text-align: center; }
+
+/* Back-office : arbitrage des litiges (D-119) et signalements (B5) */
+.arb { display: grid; grid-template-columns: 260px minmax(0, 1.4fr) minmax(280px, 1fr); gap: 16px; align-items: start; margin-top: 16px; }
+.arb-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.arb-item { display: grid; gap: 4px; width: 100%; padding: 12px; border: 1px solid var(--neutre-200); border-radius: var(--rayon-md); background: var(--neutre-0); text-align: left; font-family: var(--font-corps); cursor: pointer; }
+.arb-item.is-active { border: 2px solid var(--marque-primaire); background: var(--violet-50); padding: 11px; }
+.arb-item small { color: var(--texte-tertiaire); }
+.arb-dossier, .arb-decision { display: grid; gap: 10px; padding: 20px; }
+.arb-dossier h3 { margin: 8px 0 0; font: 600 14px/20px var(--font-corps); color: var(--texte-tertiaire); text-transform: uppercase; letter-spacing: .04em; }
+.arb-form { display: grid; gap: 12px; }
+.arb-issues { display: grid; gap: 8px; }
+.arb-field { display: grid; gap: 6px; font: 600 14px/20px var(--font-corps); }
+.arb-field input, .arb-field textarea { padding: 10px; border: 1px solid var(--neutre-300, var(--neutre-200)); border-radius: var(--rayon-md); font: 400 15px/22px var(--font-corps); }
+.arb-err { margin: 0; color: var(--etat-erreur); font-size: 13px; font-weight: 400; }
+.sg-filtres { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+.sg-list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.sg-item { display: grid; gap: 8px; padding: 16px; }
+.sg-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sg-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 1100px) { .arb { grid-template-columns: 1fr; } }
+
+/* Titre de la fiche annonce et son cœur « favori » (D3). */
+.purchase__head { display: flex; align-items: flex-start; gap: var(--espace-3); justify-content: space-between; }
+.purchase__fav { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--neutre-200); border-radius: 50%; background: var(--neutre-0); color: var(--neutre-700); cursor: pointer; }
+.purchase__fav:hover, .purchase__fav.is-on { color: var(--etat-erreur); }
+
+/* « Signaler cette annonce » (B5), sous la carte du vendeur. */
+.signaler__lien { display: inline-flex; align-items: center; gap: var(--espace-1); align-self: flex-start; color: var(--texte-secondaire); font-size: 14px; background: none; border: 0; cursor: pointer; }
+.signaler { display: flex; flex-direction: column; gap: var(--espace-4); padding: var(--espace-5); }
+.signaler__motifs { display: flex; flex-direction: column; gap: var(--espace-2); border: 0; padding: 0; margin: 0; }
+.signaler__motifs legend { margin-bottom: var(--espace-2); }
+.signaler__motif { display: flex; align-items: center; gap: var(--espace-2); cursor: pointer; }
+.signaler__erreur { margin: 0; color: var(--etat-erreur); font-size: 14px; }
+.signaler__actions { display: flex; justify-content: flex-end; gap: var(--espace-2); flex-wrap: wrap; }
+
+/* Fiche annonce : galerie + description à gauche, achat + vendeur à droite ;
+   une seule colonne sur mobile (la grille en dur débordait de l'écran). */
+.annonce-detail__grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+@media (max-width: 900px) { .annonce-detail__grid { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
+
+/* Bandeau de la démo hébergée (mode_demo). */
+.bandeau-demo { display: flex; align-items: center; justify-content: center; gap: var(--espace-2); padding: 6px var(--espace-4); background: var(--or-100); color: var(--or-800); font-size: 13px; font-weight: 600; text-align: center; }
+
+/* ---------- Responsive : bannière d'accueil ---------- */
+.hero-banner { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 24px; width: 100%; box-sizing: border-box; padding: 48px 32px; border-radius: var(--rayon-xl); background: var(--marque-primaire); color: var(--neutre-0); }
+.hero-banner__texte { position: relative; z-index: 1; flex: 1 1 auto; min-width: 0; max-width: 700px; }
+.hero-banner__titre { margin-bottom: 16px; overflow-wrap: anywhere; }
+.hero-banner__sous-titre { margin: 0 0 32px; color: var(--violet-200); font-size: 18px; }
+.hero-banner__recherche { display: flex; gap: 8px; max-width: 600px; padding: 8px; border-radius: var(--rayon-md); background: var(--neutre-0); }
+.hero-banner__champ { display: flex; align-items: center; flex: 1; min-width: 0; padding-left: 12px; color: var(--texte-tertiaire); }
+.hero-banner__champ input { flex: 1; min-width: 0; min-height: 40px; padding: 0 12px; border: 0; outline: none; background: transparent; color: var(--texte-principal); font: 400 16px/24px var(--font-corps); }
+.hero-banner__deco { position: relative; z-index: 1; flex: none; display: grid; place-items: center; width: 200px; height: 200px; border-radius: 50%; background: rgba(255, 255, 255, 0.1); }
+.hero-banner__deco .ui-icon { opacity: 0.8; }
+/* La bannière réagit à SA largeur (pas à celle de l'écran) : sur grand écran elle est
+   dans la colonne du milieu, donc parfois aussi étroite que sur tablette. */
+.hero-banner { container-type: inline-size; }
+@container (max-width: 720px) { .hero-banner__deco { display: none; } }
+@container (max-width: 480px) {
+  .hero-banner__sous-titre { margin-bottom: 20px; font-size: 16px; }
+  .hero-banner__recherche { flex-direction: column; }
+  .hero-banner__recherche .ui-btn { width: 100%; }
+}
+@media (max-width: 640px) { .hero-banner { padding: 28px 20px; } }
+
+/* ---------- Responsive : cibles tactiles (au moins 44 px de haut sur téléphone) ---------- */
+.h-icon { display: grid; place-items: center; min-width: 44px; min-height: 44px; }
+.tn-back { min-height: 44px; }
+.ui-crumb a { display: inline-flex; align-items: center; min-height: 32px; }
+
+/* ---------- Responsive : en-tête ----------
+   La recherche est enveloppée dans .search-wrapper : c'est lui qui doit passer
+   sur sa propre ligne sous 1024 px, pour que les icônes restent à côté du logo. */
+.header__inner > .search-wrapper { order: 3; flex: 1 1 100%; }
+@media (min-width: 1024px) { .header__inner > .search-wrapper { order: 0; flex: 1 1 auto; min-width: 0; max-width: 680px; } }
+
+/* ---------- Responsive : cartes d'annonce et barre de tri (petits téléphones) ---------- */
+/* Le prix passe à la ligne avant « FCFA » plutôt que d'être coupé par la carte. */
+.ac__price { white-space: normal; }
+.ac__price small { white-space: nowrap; }
+/* Le lieu s'arrête par « … » avant le bouton d'achat (au lieu de passer dessous). */
+.ac__place { min-width: 0; }
+.ac__lieu { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 400px) {
+  .ac__body { padding: 10px 10px 12px; }
+  .ac__price { font-size: 17px; line-height: 22px; }
+  /* Le tri prend toute une ligne sous « Filtres » et l'affichage grille/liste. */
+  .sr-tools { flex-wrap: wrap; }
+  .sr-sort { order: 3; flex: 1 1 100%; }
+}
+
+/* ---------- Responsive : boutons pleine largeur ----------
+   Sur petit téléphone, un libellé long (« Payer 487 000 FCFA avec Orange Money »)
+   passe sur deux lignes au lieu d'être coupé. */
+.ui-btn--full { white-space: normal; text-align: center; line-height: 1.25; padding-block: 8px; }
+
+/* ---------- Responsive : publier / modifier une annonce ---------- */
+.pub-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+.pub-form { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.pub-panel { padding: 24px; }
+.pub-panel--pile { display: flex; flex-direction: column; gap: 16px; }
+.pub-2col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.pub-actions { display: flex; justify-content: flex-end; gap: 12px; }
+.pub-apercu { position: sticky; top: 100px; }
+@media (max-width: 900px) {
+  .pub-layout { grid-template-columns: minmax(0, 1fr); }
+  /* L'aperçu passe sous le formulaire, en petit. */
+  .pub-apercu { position: static; max-width: 360px; }
+}
+@media (max-width: 560px) {
+  .pub-2col { grid-template-columns: minmax(0, 1fr); }
+  .pub-panel { padding: 16px; }
+  .pub-actions .ui-btn { width: 100%; white-space: normal; }
+}
+
+/* ---------- Annonce indisponible (fiche et tunnel d'achat) ---------- */
+.annonce-indispo { display: grid; justify-items: center; gap: 12px; max-width: 520px; margin: 0 auto; padding-block: 64px; text-align: center; }
+.annonce-indispo > .ui-icon { color: var(--neutre-400); }
+.annonce-indispo h1 { margin: 0; }
+.annonce-indispo p { margin: 0; color: var(--texte-secondaire); }
+.annonce-indispo__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 12px; }
+@media (max-width: 480px) { .annonce-indispo { padding-block: 40px; } .annonce-indispo__actions .ui-btn { width: 100%; } }
+
+/* ---------- Contacter le vendeur (fiche annonce) ---------- */
+.contact-vendeur { display: grid; gap: 8px; }
+.contact-vendeur__erreur { margin: 0; color: var(--etat-erreur); }
+.contact-vendeur--ouvert { padding: 14px; border-radius: var(--rayon-md); background: var(--violet-50); }
+.contact-vendeur__qui { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 0; }
+.contact-vendeur__qui span { font-weight: 600; font-variant-numeric: tabular-nums; }
+.contact-vendeur__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.contact-vendeur__wa { --bg: #1f8f4e; --bg-hover: #187640; --bg-active: #125c32; --fg: #fff; }
+.contact-vendeur p.muted { margin: 0; }
+@media (max-width: 340px) { .contact-vendeur__actions { grid-template-columns: minmax(0, 1fr); } }

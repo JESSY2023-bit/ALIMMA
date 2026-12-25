@@ -2,10 +2,22 @@
 import hashlib
 import secrets
 
+from django.conf import settings
 from django.core.cache import cache
 
 from config.network import ip_client
 from apps.notifications.services import notifier
+
+
+def code_demo():
+    """Code OTP fixe des démos, ou None (SMS réels, ou réglage absent).
+
+    Double contrôle : les settings refusent déjà de démarrer avec un code fixe
+    et des SMS réels, mais on revérifie ici au moment de générer le code.
+    """
+    if settings.OTP_CODE_DEMO and settings.SMS_PROVIDER == "console":
+        return settings.OTP_CODE_DEMO
+    return None
 
 
 class OtpService:
@@ -13,7 +25,10 @@ class OtpService:
 
     INSCRIPTION = "inscription"
     REINITIALISATION = "reinitialisation"
-    DUREES = {INSCRIPTION: 5 * 60, REINITIALISATION: 15 * 60}
+    # Confirme la création ou la modification du compte qui reçoit l'argent
+    # des ventes. Objectif séparé : un code d'inscription ne peut pas servir.
+    COMPTE_REVERSEMENT = "compte_reversement"
+    DUREES = {INSCRIPTION: 5 * 60, REINITIALISATION: 15 * 60, COMPTE_REVERSEMENT: 10 * 60}
     MAX_ESSAIS = 3
 
     @classmethod
@@ -28,17 +43,21 @@ class OtpService:
     @classmethod
     def envoyer(cls, utilisateur, objectif):
         """Génère un code à six chiffres et mémorise uniquement son empreinte."""
-        code = f"{secrets.randbelow(1_000_000):06d}"
+        code = code_demo() or f"{secrets.randbelow(1_000_000):06d}"
         cache.set(
             cls._cle(utilisateur.telephone, objectif),
             {"hash": cls._empreinte(code), "essais": 0},
             timeout=cls.DUREES[objectif],
         )
+        # Le code passe en contexte SECRET : il n'est jamais écrit dans la
+        # table notifications, seulement dans Redis le temps de l'envoi.
         notifier(
             utilisateur,
             "otp",
-            {"code": code, "duree_minutes": cls.DUREES[objectif] // 60},
+            {"duree_minutes": cls.DUREES[objectif] // 60},
             canaux=("sms",),
+            contexte_secret={"code": code},
+            duree_secret=cls.DUREES[objectif],
         )
 
     @classmethod
@@ -104,3 +123,14 @@ class LoginAttemptLimiter:
     def clear(cls, identifier, request):
         """Supprime les échecs après une authentification réussie."""
         cache.delete(cls._key(identifier, request))
+
+
+def verifier_second_facteur(utilisateur, code, objectif):
+    """Point d'entrée UNIQUE de la double vérification des actions sensibles.
+
+    Aujourd'hui : code OTP envoyé par SMS au téléphone du compte
+    (``OtpService``). US-107 (authentification renforcée) branchera ici sa
+    méthode (application d'authentification, etc.) : les vues qui appellent
+    cette fonction n'auront rien à changer.
+    """
+    return OtpService.verifier(utilisateur.telephone, code, objectif)

@@ -36,6 +36,13 @@ from apps.catalogue.models import Annonce
 INVALID_CREDENTIALS_MESSAGE = "Identifiants invalides."
 
 
+class CompteSuspendu(PermissionDenied):
+    """Compte suspendu par l'administration (seulement avec le bon mot de passe)."""
+
+    default_code = "ACCOUNT_SUSPENDED"
+    default_detail = "Votre compte est suspendu. Contactez le support ALIMMA."
+
+
 class InscriptionView(APIView):
     """Crée un compte utilisateur depuis les données d'inscription publiques."""
 
@@ -153,16 +160,18 @@ class LoginView(APIView):
         utilisateur = Utilisateur.objects.filter(telephone=identifier).first()
         if utilisateur is None:
             utilisateur = Utilisateur.objects.filter(email__iexact=identifier).first()
-        if (
-            utilisateur is None
-            or not utilisateur.est_actif
-            or not utilisateur.check_password(serializer.validated_data["password"])
+        if utilisateur is None or not utilisateur.check_password(
+            serializer.validated_data["password"]
         ):
             # Le message reste volontairement générique pour ne pas révéler
             # l'existence d'un compte ni l'origine exacte de l'échec.
             LoginAttemptLimiter.register_failure(identifier, request)
             raise AuthenticationFailed(INVALID_CREDENTIALS_MESSAGE)
 
+        if not utilisateur.est_actif:
+            # Le mot de passe est juste : on peut dire la vraie raison, sans
+            # rien révéler à quelqu'un qui ne connaît pas le mot de passe.
+            raise CompteSuspendu()
         LoginAttemptLimiter.clear(identifier, request)
         if not utilisateur.telephone_verifie:
             raise AuthenticationFailed("Veuillez vérifier votre numéro de téléphone.")
@@ -452,10 +461,13 @@ class ChangementMotDePasseView(APIView):
 
 
 class ProfilPublicView(APIView):
-    """Expose le profil public, sans donnée de contact ni privilège métier."""
+    """Expose le profil public, sans donnée de contact ni privilège métier.
+
+    La route reste publique ; si un jeton est fourni, il sert seulement à
+    savoir si le visiteur suit déjà ce vendeur (``est_suivi``).
+    """
 
     permission_classes = [AllowAny]
-    authentication_classes = []
     throttle_scope = "public"
 
     @extend_schema(
@@ -474,4 +486,6 @@ class ProfilPublicView(APIView):
             utilisateur = Utilisateur.objects.get(pk=id)
         except Utilisateur.DoesNotExist as exc:
             raise NotFound("Utilisateur introuvable.") from exc
-        return Response(ProfilPublicSerializer(utilisateur).data)
+        return Response(
+            ProfilPublicSerializer(utilisateur, context={"utilisateur": request.user}).data
+        )

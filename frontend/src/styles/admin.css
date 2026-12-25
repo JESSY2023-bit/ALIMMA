@@ -127,9 +127,13 @@
 
 .adm-chart { margin: 0; display: flex; flex-direction: column; gap: var(--espace-3); }
 .adm-chart__bars { display: flex; align-items: flex-end; gap: 5px; height: 260px; }
-.adm-chart__bar { flex: 1; min-width: 4px; border-radius: 4px 4px 2px 2px; background: var(--violet-200); transition: height .3s; }
+.adm-chart__bar { flex: 1 1 0; min-width: 0; border-radius: 4px 4px 2px 2px; background: var(--violet-200); transition: height .3s; }
 .adm-chart__bar[data-last] { background: var(--or-400); }
 .adm-chart__bar:hover { background: var(--violet-300); }
+.adm-chart__bars[data-dense] { gap: 1px; }                 /* beaucoup de jours : barres serrées */
+.adm-chart__bar[data-vide] { background: var(--neutre-200); } /* jour sans commande */
+.adm-chart--compact .adm-chart__bars { height: 140px; }
+@media (min-width: 768px) { .adm-chart--compact .adm-chart__bars { height: 180px; } }
 .adm-chart__axis { display: flex; justify-content: space-between; font-size: 12px; color: var(--texte-tertiaire); }
 
 .adm-paybar { height: 14px; margin: var(--espace-4) 0; border-radius: 999px; background: var(--violet-300); overflow: hidden; }
@@ -297,8 +301,9 @@
 .adm-promocard__top > strong { flex: 1; }
 .adm-codeinput input { font-family: var(--font-titre); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 .adm-dates { display: grid; grid-template-columns: 1fr 1fr; gap: var(--espace-3); }
+@media (max-width: 440px) { .adm-dates { grid-template-columns: minmax(0, 1fr); } } /* dates entières lisibles (l’icône calendrier mangeait l’année) */
 .adm-rowmenu { position: relative; }
-.adm-rowmenu__list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 220px; padding: 6px; background: var(--neutre-0); border: 1px solid var(--neutre-200); border-radius: var(--rayon-md); box-shadow: var(--ombre-2); }
+.adm-rowmenu__list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 75; /* au-dessus des barres collantes du bas (70), sous les formulaires plein écran (80) */ min-width: 220px; padding: 6px; background: var(--neutre-0); border: 1px solid var(--neutre-200); border-radius: var(--rayon-md); box-shadow: var(--ombre-2); }
 .adm-rowmenu__list button { display: flex; align-items: center; gap: var(--espace-3); width: 100%; min-height: 40px; padding: 0 var(--espace-3); border: 0; border-radius: var(--rayon-sm); background: transparent; font: 500 14px/1 var(--font-corps); text-align: left; }
 .adm-rowmenu__list button:hover { background: var(--violet-50); }
 .adm-rowmenu__list button[data-danger] { color: var(--etat-erreur); }
@@ -316,6 +321,11 @@
 /* Journal */
 .adm-logfilters { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--espace-4); align-items: end; }
 .adm-daterange { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--espace-2); }
+@media (max-width: 440px) {
+  /* Très petit téléphone : « Du » et « Au » l’un sous l’autre, chaque date lisible en entier. */
+  .adm-daterange { grid-template-columns: minmax(0, 1fr); }
+  .adm-daterange > span[aria-hidden] { display: none; }
+}
 .adm-logfilters__reset { justify-self: start; }
 @media (min-width: 768px) {
   .adm-logfilters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -359,3 +369,21 @@
 .adm-dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--espace-2) var(--espace-4); margin: 0; font-size: 14px; }
 .adm-dl dt { color: var(--texte-tertiaire); }
 .adm-dl dd { margin: 0; font-weight: 600; color: var(--texte-principal); }
+
+/* Tableau de bord (D2) : commandes par statut et argent de la période. */
+.adm-statuts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.adm-statuts li { display: grid; grid-template-columns: minmax(150px, auto) 1fr auto; align-items: center; gap: 12px; }
+.adm-statuts__barre { height: 8px; border-radius: 999px; background: var(--neutre-100); overflow: hidden; }
+.adm-statuts__barre span { display: block; height: 100%; border-radius: inherit; background: var(--violet-500); }
+.adm-argent { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.adm-argent div { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.adm-argent dt { color: var(--texte-secondaire); }
+.adm-argent dd { margin: 0; font-weight: 600; }
+@media (max-width: 520px) { .adm-statuts li { grid-template-columns: 1fr auto; } .adm-statuts__barre { display: none; } }
+
+/* Paramètres du site (D2). */
+.adm-settings { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.adm-setting { display: flex; flex-direction: column; gap: 12px; }
+.adm-actions-end { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+.adm-attente { font-weight: 500; color: var(--etat-alerte); }

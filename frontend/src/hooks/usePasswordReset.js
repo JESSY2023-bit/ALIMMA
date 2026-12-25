@@ -1,23 +1,12 @@
-// src/hooks/usePasswordReset.js
-import { useMutation } from "@tanstack/react-query";
-import { api } from "../services/api"; // export nommé
+// Mot de passe oublié en trois étapes (D-013) : code SMS → vérification → nouveau mot de passe.
+import { useMutation } from '@tanstack/react-query';
+import { demanderReinitialisation, reinitialiserMotDePasse, verifierCodeReinitialisation } from '../services/auth';
 
-/** Étape 1 : envoie un code SMS au numéro. */
-export const useForgotPassword = () =>
-  useMutation({
-    mutationFn: (telephone) => api.post("/auth/mot-de-passe-oublie", { telephone }).then((r) => r.data),
-  });
+/** Étape 1 : envoie un code SMS au numéro. mutate(telephone). */
+export const useForgotPassword = () => useMutation({ mutationFn: demanderReinitialisation });
 
-/** Étape 2 : vérifie le code. Réponse attendue : { reset_token }. */
-export const useVerifyResetCode = () =>
-  useMutation({
-    mutationFn: ({ telephone, code }) =>
-      api.post("/auth/mot-de-passe-oublie/verifier", { telephone, code }).then((r) => r.data),
-  });
+/** Étape 2 : vérifie le code. mutate({ telephone, code }) → { reset_token }. */
+export const useVerifyResetCode = () => useMutation({ mutationFn: verifierCodeReinitialisation });
 
-/** Étape 3 : enregistre le nouveau mot de passe. */
-export const useResetPassword = () =>
-  useMutation({
-    mutationFn: ({ reset_token, password }) =>
-      api.post("/auth/mot-de-passe-oublie/reinitialiser", { reset_token, password }).then((r) => r.data),
-  });
+/** Étape 3 : enregistre le nouveau mot de passe. mutate({ reset_token, password }). */
+export const useResetPassword = () => useMutation({ mutationFn: reinitialiserMotDePasse });

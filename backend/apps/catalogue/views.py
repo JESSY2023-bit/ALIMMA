@@ -38,6 +38,8 @@ TextField.register_lookup(TrigramSimilar)
 # Seule la première page du tri par défaut est mise en cache. Les autres pages
 # restent suffisamment variables pour être consultées directement en base.
 PREMIERE_PAGE_ANNONCES_CACHE_KEY = "catalogue:annonces:actives:premiere-page"
+# Nombre maximal d'annonces renvoyées par la recherche sur carte.
+CARTE_MAX_RESULTATS = 200
 
 
 def invalider_cache_annonces_publiques():
@@ -59,11 +61,19 @@ def filtrer_annonces_publiques(queryset, params):
     prix_max = params.get("prix_max")
     etat = params.get("etat")
     type_vente = params.get("type_vente")
+    vendeur_id = params.get("vendeur_id")
 
     filtres_actifs = any(
         valeur not in (None, "")
-        for valeur in (q, categorie_id, ville, prix_min, prix_max, etat, type_vente)
+        for valeur in (q, categorie_id, ville, prix_min, prix_max, etat, type_vente, vendeur_id)
     )
+    if vendeur_id:
+        # Annonces d'un vendeur, pour son profil public (seulement les actives,
+        # comme le reste du catalogue).
+        try:
+            queryset = queryset.filter(vendeur_id=int(vendeur_id))
+        except (TypeError, ValueError) as exc:
+            raise ValidationError("vendeur_id doit être un entier.") from exc
     if q:
         # ``trigram_similar`` s'appuie sur l'opérateur PostgreSQL ``%``,
         # compatible avec l'index GIN ``idx_annonces_titre_trgm``.
@@ -276,10 +286,13 @@ class AnnoncesCarteView(APIView):
             ],
             params=[str(longitude), str(latitude), str(rayon_km * 1000)],
         )
+        # Sans plafond, une recherche sur 100 km à Douala renverrait tout le
+        # catalogue en une seule réponse publique : coûteux pour le serveur et
+        # exploitable pour le saturer. Les plus récentes suffisent à la carte.
         annonces = (
             annonces.select_related("vendeur", "categorie")
             .prefetch_related("images")
-            .order_by("-date_publication", "-id")
+            .order_by("-date_publication", "-id")[:CARTE_MAX_RESULTATS]
         )
         return Response(AnnonceSerializer(annonces, many=True).data)
 

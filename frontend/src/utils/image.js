@@ -69,3 +69,10 @@ export const fixImageUrl = (raw) => {
 };
 
 export const FALLBACK = FALLBACK_IMAGE;
+/**
+ * Vignette 400 px d'une annonce (B8) pour les listes, cartes et la carte.
+ * `vignettes` suit l'ordre de `images` ; pour une ancienne annonce, l'API renvoie l'image normale.
+ * La galerie de la fiche détail utilise `images` (1600 px max).
+ */
+export const vignette = (annonce, index = 0) =>
+  fixImageUrl(annonce?.vignettes?.[index] ?? annonce?.images?.[index] ?? annonce?.image);

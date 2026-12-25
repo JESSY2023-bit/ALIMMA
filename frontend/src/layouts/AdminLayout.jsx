@@ -8,7 +8,7 @@ import { AdminProvider } from "../contexts/AdminContext";
 import { useAdminContext } from "../hooks/useAdminContext";
 import { useAuthContext } from "../hooks/useAuthContext";
 import { useLogout } from "../hooks/useAuth";
-import { ADMIN_NAV, ADMIN_TITLES, roleMeta } from "../config/admin";
+import { ADMIN_TITLES, navPourRole, roleMeta } from "../config/admin";
 
 export default function AdminLayout() {
   return (
@@ -59,7 +59,7 @@ function Shell() {
           <span className="adm-mtop__avatar"><Avatar size="s" name={user?.nom} className="adm-avatar-dark" /></span>
         </div>
         <nav className="adm-tabs" aria-label="Sections du back-office">
-          {ADMIN_NAV.map((item) => (
+          {navPourRole(user?.role).map((item) => (
             <NavLink key={item.to} to={item.to} end={item.end} className="adm-tabs__link">{item.label}</NavLink>
           ))}
         </nav>
@@ -116,7 +116,7 @@ function SideContent({ user, onLogout, onNavigate }) {
         <span className="adm-pill">Administration</span>
       </div>
       <nav className="adm-side__nav" aria-label="Sections du back-office">
-        {ADMIN_NAV.map((item) => (
+        {navPourRole(user?.role).map((item) => (
           <NavLink key={item.to} to={item.to} end={item.end} className="adm-side__link" onClick={onNavigate}>
             <Icon name={item.icon} size={22} /> {item.label}
           </NavLink>

@@ -1,40 +1,22 @@
-// // src/components/PublicOnlyRoute.jsx
-// import { Navigate, Outlet } from "react-router-dom";
-// import { useAuthContext } from "../hooks/useAuthContext";
-
-// export default function PublicOnlyRoute() {
-//   const { isAuthenticated, isLoading } = useAuthContext();
-
-//   if (isLoading) return null; // ou un loader
-
-//   // Si déjà connecté, on redirige vers l'accueil
-//   if (isAuthenticated) return <Navigate to="/" replace />;
-
-//   return <Outlet />;
-// }
-
-// src/components/PublicOnlyRoute.jsx
-import { Navigate, Outlet } from "react-router-dom";
+// Routes réservées aux visiteurs (connexion, inscription). Un utilisateur
+// connecté est renvoyé vers la page qu'il voulait ouvrir (state.from, posé
+// par ProtectedRoute ou le panneau d'achat), sinon vers l'accueil de son rôle.
+// Sans cela, la connexion ramenait toujours à l'accueil.
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuthContext } from "../hooks/useAuthContext";
-
-// ✅ Mapping des rôles (identique à celui de ton AuthContext)
-const ROLE_HOME = {
-  administrateur: "/admin",
-  admin: "/admin",
-  vendeur: "/vendeur",
-  vendeur_pro: "/vendeur",
-  client: "/",
-  utilisateur: "/",
-};
+import { homeForRole } from "../config/roles";
 
 export default function PublicOnlyRoute() {
   const { user, isAuthenticated, isLoading } = useAuthContext();
+  const location = useLocation();
 
-  if (isLoading) return null; // ou un loader
+  if (isLoading) return null;
 
-  // ✅ Si déjà connecté, on redirige vers l'espace correspondant à son rôle
   if (isAuthenticated) {
-    const destination = ROLE_HOME[user?.role] || "/";
+    const from = location.state?.from?.pathname;
+    const destination = from && !["/login", "/register"].includes(from)
+      ? `${from}${location.state.from.search ?? ""}`
+      : homeForRole(user?.role);
     return <Navigate to={destination} replace />;
   }
 

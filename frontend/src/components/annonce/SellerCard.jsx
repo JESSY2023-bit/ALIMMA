@@ -1,5 +1,7 @@
+// Carte vendeur de la fiche annonce, avec un lien vers son profil public (D-015).
+// « Suivre » se fait sur le profil public, qui connaît l'état du suivi (est_suivi).
+import { Link } from 'react-router-dom';
 import { Icon } from '../ui/Icon';
-import { Button } from '../ui/button';
 
 export default function SellerCard({ vendeur, vendeurNom }) {
   if (!vendeur) return null;
@@ -19,7 +21,7 @@ export default function SellerCard({ vendeur, vendeurNom }) {
           </div>
         </div>
       </div>
-      <Button variant="secondary" fullWidth>Suivre</Button>
+      <Link to={`/vendeurs/${vendeur.id}`} className="ui-btn ui-btn--secondary ui-btn--full">Voir le profil et les avis</Link>
     </div>
   );
 }

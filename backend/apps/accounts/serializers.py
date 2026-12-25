@@ -7,7 +7,7 @@ from drf_spectacular.utils import extend_schema_serializer
 
 from .models import Parrainage, Utilisateur
 from .utils import TELEPHONE_ERROR_MESSAGE, normaliser_telephone
-from config.media import enregistrer_image
+from config.media import COTE_PROFIL, enregistrer_image
 
 
 class UtilisateurSerializer(serializers.ModelSerializer):
@@ -55,7 +55,15 @@ class ProfilUtilisateurSerializer(serializers.ModelSerializer):
 
 
 class ProfilPublicSerializer(serializers.ModelSerializer):
-    """Représentation non sensible d'un vendeur visible par tous les visiteurs."""
+    """Représentation non sensible d'un vendeur visible par tous les visiteurs.
+
+    ``est_suivi`` vaut null pour un visiteur anonyme (le contexte ne porte
+    alors pas d'utilisateur connecté).
+    """
+
+    nb_annonces_actives = serializers.SerializerMethodField()
+    nb_abonnes = serializers.SerializerMethodField()
+    est_suivi = serializers.SerializerMethodField()
 
     class Meta:
         model = Utilisateur
@@ -66,8 +74,27 @@ class ProfilPublicSerializer(serializers.ModelSerializer):
             "note_moyenne",
             "nb_avis",
             "date_inscription",
+            "nb_annonces_actives",
+            "nb_abonnes",
+            "est_suivi",
         )
         read_only_fields = fields
+
+    def get_nb_annonces_actives(self, utilisateur) -> int:
+        from apps.catalogue.models import Annonce
+
+        return Annonce.objects.filter(
+            vendeur=utilisateur, statut=Annonce.Statut.ACTIVE
+        ).count()
+
+    def get_nb_abonnes(self, utilisateur) -> int:
+        return utilisateur.abonnes.count()
+
+    def get_est_suivi(self, utilisateur) -> bool | None:
+        visiteur = self.context.get("utilisateur")
+        if visiteur is None or not visiteur.is_authenticated:
+            return None
+        return utilisateur.abonnes.filter(suiveur=visiteur).exists()
 
 
 class ProfilUpdateSerializer(serializers.ModelSerializer):
@@ -121,8 +148,9 @@ class ProfilUpdateSerializer(serializers.ModelSerializer):
         """Enregistre le fichier via le stockage configuré avant de mettre à jour le profil."""
         photo = validated_data.pop("photo", None)
         if photo is not None:
+            # Une photo de profil s'affiche petite : 800 px suffisent.
             validated_data["photo_url"] = enregistrer_image(
-                photo, f"profils/{instance.id}"
+                photo, f"profils/{instance.id}", COTE_PROFIL
             )
         return super().update(instance, validated_data)
 

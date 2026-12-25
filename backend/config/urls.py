@@ -10,8 +10,10 @@ from drf_spectacular.views import (
 )
 
 urlpatterns = [
-    # Interface Django réservée aux administrateurs de la plateforme.
-    path("admin/", admin.site.urls),
+    # Interface Django réservée aux administrateurs de la plateforme. Son
+    # chemin est configurable (ADMIN_URL) : en production, un chemin non
+    # devinable évite les robots qui testent des mots de passe sur /admin/.
+    path(settings.ADMIN_URL, admin.site.urls),
     # Les trois routes exposent respectivement le contrat brut, Swagger et ReDoc.
     path("v1/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("v1/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),

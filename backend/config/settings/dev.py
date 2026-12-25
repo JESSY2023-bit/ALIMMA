@@ -2,6 +2,9 @@
 from .base import *  # noqa: F401,F403
 
 DEBUG = True
+# En local, la route /v1/dev/paiements/{ref}/simuler permet de confirmer ou
+# de faire échouer un paiement de la passerelle simulée sans téléphone réel.
+PAIEMENT_SIMULATION_ACTIVE = True
 MEDIA_BACKEND = __import__("os").environ.get("MEDIA_BACKEND", "local").lower()
 ALLOWED_HOSTS = [
     host.strip()

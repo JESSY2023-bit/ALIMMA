@@ -1,6 +1,7 @@
 """Tâches RQ idempotentes responsables de l'envoi effectif."""
 import logging
 
+from django.core.cache import cache
 from django.core.mail import send_mail
 from django.db import transaction
 from django.utils import timezone
@@ -11,6 +12,30 @@ from .templates import rendre_gabarit
 
 logger = logging.getLogger(__name__)
 MAX_TENTATIVES = 3
+# Clé du contexte qui liste les champs secrets gardés hors base (ex. ["code"]).
+CHAMPS_SECRETS = "champs_secrets"
+
+
+def cle_secret(notification_id):
+    """Clé Redis du contexte secret d'une notification."""
+    return f"notification:secret:{notification_id}"
+
+
+def _contexte_complet(notification):
+    """Recompose le contexte : partie publique (base) + partie secrète (Redis).
+
+    Retourne None si un secret attendu n'est plus dans Redis (expiré) : le
+    message serait faux ou inutile, il ne faut pas l'envoyer.
+    """
+    contexte = dict(notification.contexte)
+    champs = contexte.pop(CHAMPS_SECRETS, [])
+    if not champs:
+        return contexte
+    secret = cache.get(cle_secret(notification.id)) or {}
+    if any(champ not in secret for champ in champs):
+        return None
+    contexte.update(secret)
+    return contexte
 
 
 def envoyer_notification(notification_id):
@@ -30,9 +55,18 @@ def envoyer_notification(notification_id):
         notification.tentatives += 1
         notification.save(update_fields=["tentatives"])
 
+    contexte = _contexte_complet(notification)
+    if contexte is None:
+        # Code expiré avant l'envoi : inutile (et trompeur) de l'envoyer.
+        Notification.objects.filter(pk=notification_id).update(
+            statut=Notification.Statut.ECHEC,
+            erreur="Contenu secret expiré avant l'envoi.",
+        )
+        return
+
     try:
         langue = notification.destinataire.langue
-        message = rendre_gabarit(notification.gabarit, notification.contexte, langue)
+        message = rendre_gabarit(notification.gabarit, contexte, langue)
         if notification.canal == Notification.Canal.SMS:
             fournisseur = fournisseur_sms()
             fournisseur.envoyer(notification.destinataire.telephone, message)
@@ -57,7 +91,11 @@ def envoyer_notification(notification_id):
         logger.warning("Échec d'envoi de notification", extra={"notification_id": notification_id})
         if notification.statut == Notification.Statut.EN_ATTENTE:
             raise
+        cache.delete(cle_secret(notification_id))
         return
+
+    # Envoyé : le secret n'a plus de raison d'exister.
+    cache.delete(cle_secret(notification_id))
 
     with transaction.atomic():
         notification = Notification.objects.select_for_update().get(pk=notification_id)

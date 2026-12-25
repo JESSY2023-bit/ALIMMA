@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Logo } from "../ui";
 import { FOOTER_COLUMNS } from "../../config/navigation";
+import LienLegal from "./LienLegal";
 
 export default function Footer() {
   return (
@@ -14,7 +15,7 @@ export default function Footer() {
             <p className="site-footer__label">Moyens de paiement</p>
             <div className="site-footer__pay">
               <span className="auth__pill">Espèces</span>
-              <span>Mobile Money (MTN, Orange) : bientôt disponible</span>
+              <span>MTN MoMo · Orange Money</span>
             </div>
           </div>
 
@@ -23,7 +24,7 @@ export default function Footer() {
               <h2>{col.title}</h2>
               <ul>
                 {col.links.map((l) => (
-                  <li key={l.label}><Link to={l.to}>{l.label}</Link></li>
+                  <li key={l.label}>{l.legal ? <LienLegal page={l.legal}>{l.label}</LienLegal> : <Link to={l.to}>{l.label}</Link>}</li>
                 ))}
               </ul>
             </nav>
@@ -32,7 +33,7 @@ export default function Footer() {
 
         <div className="site-footer__bottom">
           <p>© {new Date().getFullYear()} ALIMMA · Douala, Cameroun</p>
-          <p>Conforme à la loi n° 2010/012 relative à la cybersécurité</p>
+          <p>Conforme aux lois n° 2010/021 (commerce électronique) et n° 2024/017 (données personnelles)</p>
         </div>
       </div>
     </footer>

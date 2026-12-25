@@ -1,6 +1,7 @@
 """Routes de l'authentification et des utilisateurs."""
 from django.urls import path
 
+from .abonnements import AbonnementView
 from .views import (
     ChangementMotDePasseView,
     InscriptionView,
@@ -45,4 +46,5 @@ urlpatterns = [
         name="changement-mot-de-passe",
     ),
     path("utilisateurs/<int:id>", ProfilPublicView.as_view(), name="profil-public"),
+    path("follows/<int:vendeur_id>", AbonnementView.as_view(), name="follow"),
 ]
